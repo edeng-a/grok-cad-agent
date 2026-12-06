@@ -30,7 +30,11 @@ BACKGROUND = np.ones(3)                    # white
 def load_mesh(stl_path: str, max_faces: int = 24000):
     mesh = trimesh.load(stl_path, force="mesh")
     if len(mesh.faces) > max_faces:
-        mesh = mesh.simplify_quadric_decimation(max_faces)
+        try:  # trimesh >= 4: the first positional argument is a fraction, not a face count
+            mesh = mesh.simplify_quadric_decimation(face_count=max_faces)
+        except ImportError as exc:  # needs the optional fast_simplification package
+            print(f"note: rendering all {len(mesh.faces)} faces, no decimation ({exc}). "
+                  "`pip install fast_simplification` makes large previews faster.")
     v = np.asarray(mesh.vertices, dtype=np.float64)
     f = np.asarray(mesh.faces, dtype=np.int64)
     v = v - v.mean(axis=0)
