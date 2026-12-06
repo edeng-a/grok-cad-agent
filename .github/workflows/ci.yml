@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: System libraries for the OpenCASCADE / VTK wheels
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglu1-mesa libxrender1
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Tests (no API key needed)
+        run: pytest -q
+      - name: Demo parts build
+        run: |
+          for part in l_bracket shaft_collar flange; do
+            python agent.py --demo "$part" --out outputs/ci
+          done
