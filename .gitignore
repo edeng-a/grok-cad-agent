@@ -1,0 +1,27 @@
+# --- secrets -------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# --- python --------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- run artifacts (the examples/out files ARE tracked, these are not) ----------------
+outputs/*
+!outputs/.gitkeep
+*.log
+
+# --- os / editor ---------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
