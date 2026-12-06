@@ -18,6 +18,7 @@ env/
 # --- run artifacts (the examples/out files ARE tracked, these are not) ----------------
 outputs/*
 !outputs/.gitkeep
+bench/*/
 *.log
 
 # --- os / editor ---------------------------------------------------------------------
