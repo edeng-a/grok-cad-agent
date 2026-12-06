@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#4C6EF5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F8"
+textColor = "#1B1F27"
+font = "sans serif"
+
+[server]
+headless = true
+# Set a request cap before putting this on the open internet.
+# maxUploadSize = 10
