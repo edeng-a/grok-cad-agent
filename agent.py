@@ -202,8 +202,8 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
         ),
         "summary": (
             "L-bracket built from a base plate and an upright leg, with 4x M4 (4.5 mm) "
-            "through-holes in the base and 2x in the leg. Volume and bounding box are "
-            "checked against the nominal 80 x 50 x 54 mm envelope."
+            "through-holes in the base and 2x in the leg. The test suite compares its volume "
+            "and bounding box with the hand-checked values in the README."
         ),
     },
     "shaft_collar": {
@@ -219,7 +219,8 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
         ),
         "summary": (
             "Stepped collar as nominal: Ø30 x 12 mm plus Ø22 x 8 mm, Ø12 bore through, "
-            "0.6 mm chamfers. The shell volume is verified against pi*(R_out^2 - R_in^2)*L."
+            "0.6 mm chamfers. Its volume is checked by hand in the README (cylinders minus the "
+            "bore, chamfer rings by Pappus) and compared with the build in the test suite."
         ),
     },
     "flange": {
@@ -714,8 +715,8 @@ def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
         return
 
     code = script.read_text(encoding="utf-8")
-    yield {"type": "assistant_text",
-           "text": f"[DEMO] Replaying `examples/{preset}.py`, no API call is made.\n\n{meta['plan']}"}
+    yield {"type": "assistant_text", "demo": True,
+           "text": f"Replaying `examples/{preset}.py`, no API call is made.\n\n{meta['plan']}"}
     yield {"type": "tool_call", "name": "execute_cadquery", "code": code,
            "rationale": meta["plan"], "attempt": 1}
     result = execute_cadquery_code(code, out_dir=out_dir, stem=preset, timeout_s=timeout_s)
@@ -750,7 +751,7 @@ def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
 def _print_event(event: Dict[str, Any]) -> None:
     kind = event["type"]
     if kind == "assistant_text":
-        print(f"\n[grok] {event['text']}\n")
+        print(f"\n[{'demo' if event.get('demo') else 'grok'}] {event['text']}\n")
     elif kind == "notice":
         print(f"[note] {event['text']}")
     elif kind == "repair":

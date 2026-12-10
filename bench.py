@@ -8,8 +8,8 @@ how long the repair loop took, and what it cost.
     python bench.py             # → bench/results.md + bench/results.json
 
 Every attempt keeps its script, error, failing line, hint and traceback in the JSON, so a
-failure can be read later instead of argued about. Parts are deliberately generic: no
-employer data, no thesis data.
+failure can be read later instead of argued about. Parts are deliberately generic, public
+mechanical parts.
 """
 
 from __future__ import annotations
