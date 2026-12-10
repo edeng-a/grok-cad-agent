@@ -175,7 +175,7 @@ if st.session_state.get("autorun"):
 def log_line(event: dict) -> str:
     kind = event["type"]
     if kind == "assistant_text":
-        return f"**Grok** · {event['text']}"
+        return f"**{'Demo' if event.get('demo') else 'Grok'}** · {event['text']}"
     if kind == "notice":
         return f"ℹ️ {event['text']}"
     if kind == "repair":
@@ -331,7 +331,8 @@ def render_timeline(final: dict) -> None:
                 head += f" · `{h.get('error_type')}` · {h.get('error')}"
             st.markdown(head)
             if h.get("rationale"):
-                st.caption(f"Grok: {h['rationale']}")
+                who = "Demo plan" if final.get("demo") else "Grok"
+                st.caption(f"{who}: {h['rationale']}")
             line = h.get("failing_line") or {}
             if line.get("line"):
                 st.caption(f"failing line {line['line']}: `{line.get('code')}`")

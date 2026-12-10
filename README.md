@@ -6,8 +6,12 @@
 
 **Text or a hand sketch → CadQuery → STL / STEP, with a self-correction loop.**
 
-A small, honest agent built on the xAI Grok API (`grok-4.7`) by a mechanical engineering
+A small, honest agent built for the xAI Grok API (`grok-4.7`) by a mechanical engineering
 student who got tired of re-typing the same bracket parameters.
+
+**Status:** the harness is verified without an API key (three hand-checked reference parts,
+a pytest suite, CI on every push). It has **not been run against the live Grok API yet**, so
+the live-results table below is empty on purpose.
 
 ![L-bracket turntable](assets/turntable.gif)
 
@@ -42,10 +46,10 @@ gets a signal it cannot hallucinate past.
 
 | | |
 |---|---|
-| **Client-side tool calling** | Grok stops mid-answer and hands me `execute_cadquery(code)`. The geometry kernel stays on my machine and every artifact is verifiable — the model never *claims* a part built, it gets told whether it did. |
-| **Image input** | A photo of a sketch is a first-class prompt, so the "napkin drawing → STEP" demo needs no OCR layer. |
+| **Client-side tool calling** | Grok replies with a call to `execute_cadquery(code)` instead of an answer. The geometry kernel stays on my machine and every artifact is verifiable — the model never *claims* a part built, it gets told whether it did. |
+| **Image input** | A photo of a sketch goes into the same request as the text, so sketch input needs no OCR layer (wired up and unit-tested; not yet tried against the live model). |
 | **OpenAI-compatible endpoint** | `https://api.x.ai/v1` + the `openai` SDK: the agent is one file, no bespoke plumbing. |
-| **Price for an agent loop** | `grok-4.7` lists $2 input, $0.50 cached input and $6 output per million tokens. A repair round re-sends the conversation, so the history stays append-only and every request carries `x-grok-conv-id` to stay on the prompt cache. The UI shows the cost of each run, reasoning tokens included. |
+| **Price for an agent loop** | `grok-4.7` lists $2 input, $0.50 cached input and $6 output per million tokens. A repair round re-sends the conversation, so the history stays append-only and every request carries `x-grok-conv-id` to stay on the prompt cache. The UI shows an estimated cost for each run, reasoning tokens included. |
 
 ## Quickstart
 
@@ -174,8 +178,9 @@ python tools/render_preview.py examples/out/flange.stl --png assets/flange.png
 
 ## Results — live Grok runs
 
-The table above is the *harness* being correct. This one is the *model*, and it stays empty
-until you run it with your own key — I would rather ship a blank column than an invented one.
+The table above is the *harness* being correct. This one is the *model*, and it is empty
+because I have not run the benchmark against the live API yet. I would rather ship a blank
+column than an invented one. With a key, one command fills it:
 
 ```bash
 export XAI_API_KEY=...        # or put it in .env
@@ -224,33 +229,36 @@ I would not expose this to the open internet as-is.
 **Geometry.** Prismatic, single-solid parts with clean features. It will still fail on: thin
 walls, fillets tangent to another face, swept/lofted organic shapes, thread modelling, sheet
 metal (needs `cq.Sketch` + bends), and anything where "make it look right" is the spec.
-A build is validated as *a valid solid*, not as *the part you wanted* — the volume check
-catches gross errors, not a boss on the wrong side.
+A build is validated as *a valid solid*, not as *the part you wanted*: the bounding-box
+self-check is meant to catch gross size errors, not a boss on the wrong side.
 
 **Engineering scope.** Nominal dimensions only: no tolerances, no GD&T, no material choice,
 no mass properties beyond volume, no drawings, no assemblies. STEP is a dumb solid — to edit
 the part you edit the CadQuery script, which the agent does keep.
 
-**Sketch input.** Qualitative. Put the dimensions in the prompt: they win over the drawing. The
-model takes layout and proportions from the image and may fill gaps from legible numbers on
-it, so check the bounding box in the report.
+**Sketch input.** Qualitative, and not yet tried against the live model. Put the dimensions in
+the prompt: they win over the drawing. The model is instructed to take layout and proportions
+from the image and to fill gaps from legible numbers on it, so check the bounding box in the
+report.
 
-**Cost per part** is small in absolute terms but a repair loop multiplies input tokens: each
+**Cost per part** has not been measured yet. A repair loop multiplies input tokens: each
 attempt resends the conversation (cached input is billed at a quarter of the input price), and
-reasoning tokens are billed as output. `--max-repairs 1` is a perfectly reasonable production
-setting; `--reasoning-effort` trades cost and latency against first-try success, which
-`bench.py` can measure.
+reasoning tokens are billed as output. The cost the agent shows is an estimate from list
+prices; the API's own `usage.cost_in_usd_ticks` (the exact billed amount) is not read yet.
+`--max-repairs 1` caps the loop; `--reasoning-effort` trades cost and latency against
+first-try success, which `bench.py` can measure.
 
 ## Notes for the Grok team
 
-Written from the builder's side of the tool-call boundary, no benchmark claims:
+Design notes from building the client side of the tool-call loop. They were written before any
+live run, so there are no benchmark claims:
 
 1. **Streaming tool arguments would change the UX.** A tool call carries a whole 60-line
    script as a single JSON string; the UI shows nothing until it is complete. Partial-JSON
    streaming would let an app render the model *writing* the part, which is the demo.
 2. **Tool-result shape is the contract.** This agent relies on a stable
-   `{ok, error_type, error, failing_line, hint, traceback, geometry}` payload coming back as a
-   plain `tool` message. It works well; please keep it boring.
+   `{ok, error_type, error, failing_line, hint, traceback, geometry}` payload going back to the
+   model as a plain `tool` message. Please keep that path boring.
 3. **The interesting failure mode is a *wrong but valid* model.** The kernel says ok, the
    volume is plausible, and the bracket is mirrored. No amount of traceback helps; only the
    user does. Any first-class "critique my artifact" tool (screenshot or mass-properties
@@ -258,24 +266,21 @@ Written from the builder's side of the tool-call boundary, no benchmark claims:
 4. **Model name is one line.** `XAI_MODEL` in `.env`; when the default moves on, this repo
    moves with an env var, not a refactor.
 5. **What this repo will measure** (`bench.py`): parts solved by attempt 1/2/3/4, median wall
-   time, tokens and cost per part, across ten public mechanical parts. Numbers posted as they
-   come, with every failing attempt kept in `bench/results.json`.
-6. **Usage accounting is easy to get wrong.** Reasoning tokens are reported outside
-   `completion_tokens` but inside `total_tokens`, and billed as output; cached prompt tokens
-   are billed at a quarter. The agent prices `total − prompt` as output and shows the API's
-   own error text from the response body, not the SDK's generic `Error code: 400`.
+   time, tokens and cost per part, across ten public mechanical parts. The numbers go into the
+   results table once the benchmark has run against the live API, with every failing attempt
+   kept in `bench/results.json`.
 
 ## 한국어 요약
 
-기계 부품을 **말이나 손스케치로 설명하면 CadQuery 코드를 쓰고, 직접 실행해 보고, 실패하면
-에러 종류·실패한 줄·수정 힌트를 받아 스스로 고치는**(최대 3회) CAD 에이전트입니다. Grok의
-클라이언트 툴 호출을 써서 형상 커널은 로컬에 두고, 결과는 STL/STEP과 바운딩박스·체적·단일
+기계 부품을 **글이나 손스케치 사진으로 설명하면 CadQuery 코드를 쓰고, 직접 실행해 보고,
+실패하면 에러 종류·실패한 줄·수정 힌트를 받아 스스로 고치는**(최대 3회) CAD 에이전트입니다.
+Grok의 클라이언트 툴 호출을 써서 형상 커널은 로컬에 두고, 결과는 STL/STEP과 바운딩박스·체적·단일
 솔리드·BRep 유효성·수밀성 검증 리포트로 돌려줍니다. 만들어지긴 했지만 솔리드가 두 개로
-나뉘었거나 BRep이 깨진 형상은 성공으로 치지 않고 다시 고치게 합니다. 실행 비용(추론 토큰
-포함)도 화면에 표시합니다. API 키가 없어도 `--demo`로 예제 3종(L브래킷·스텝 칼라·4홀
+나뉘었거나 BRep이 깨진 형상은 성공으로 치지 않고 다시 고치게 합니다. API 사용 비용 추정치(추론
+토큰 포함)도 화면에 표시합니다. API 키가 없어도 `--demo`로 예제 3종(L브래킷·스텝 칼라·4홀
 플랜지)이 그대로 실행되고, `pytest`로 실행기·보안 가드·에이전트 루프를 키 없이 검증할 수
-있습니다. 산학·졸업작품 데이터는 쓰지 않고, 공개 가능한 일반 기계 부품만 예시로
-넣었습니다. MIT 라이선스.
+있습니다. 실제 Grok API로는 아직 실행해 보지 않았기 때문에 라이브 결과 표는 비어 있습니다.
+예시는 모두 공개 가능한 일반 기계 부품입니다. MIT 라이선스.
 
 ## License
 
