@@ -8,5 +8,8 @@ font = "sans serif"
 
 [server]
 headless = true
-# Set a request cap before putting this on the open internet.
-# maxUploadSize = 10
+# Sketch photos are re-encoded to <= 1568 px JPEG before they are sent; 10 MB is plenty.
+maxUploadSize = 10
+
+[browser]
+gatherUsageStats = false

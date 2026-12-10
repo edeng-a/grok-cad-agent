@@ -4,30 +4,37 @@
 
 Works in three ways:
   * BYOK        — paste an xAI key in the sidebar (kept in the session, never written to disk)
-  * env         — XAI_API_KEY in .env
+  * server key  — XAI_API_KEY in .env, the environment or .streamlit/secrets.toml; it is used
+                  on the server only and never sent to the browser
   * DEMO        — no key at all: replays a shipped example through the real executor,
                   so a reviewer can see the whole pipeline without spending a cent
 """
 
 from __future__ import annotations
 
+import difflib
 import io
 import os
 import time
+import uuid
 from pathlib import Path
 
 import streamlit as st
 
-from agent import (
+from agent import (  # importing agent also loads .env
+    DEFAULT_BASE_URL,
     DEFAULT_MAX_REPAIRS,
     DEFAULT_MODEL,
     DEMO_PRESETS,
     AgentConfig,
+    api_error_text,
+    list_models,
     run_agent,
     run_demo,
 )
 
 OUTPUT_ROOT = Path("outputs")
+MAX_REPAIRS_UI = 5
 
 st.set_page_config(
     page_title="Grok CAD Agent",
@@ -35,6 +42,23 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+
+def server_key() -> str:
+    """XAI_API_KEY from .env / environment / Streamlit secrets. Server-side only."""
+    key = os.getenv("XAI_API_KEY", "").strip()
+    if key:
+        return key
+    if any(p.exists() for p in (Path(".streamlit/secrets.toml"),
+                                Path.home() / ".streamlit" / "secrets.toml")):
+        try:
+            return str(st.secrets.get("XAI_API_KEY", "")).strip()
+        except Exception:  # noqa: BLE001 - malformed secrets file
+            return ""
+    return ""
+
+
+SERVER_KEY = server_key()
 
 # --------------------------------------------------------------------------------------
 # sidebar — connection + run settings
@@ -45,32 +69,55 @@ with st.sidebar:
 
     demo_mode = st.toggle(
         "Demo mode (no API key)",
-        value=not bool(os.getenv("XAI_API_KEY")),
-        help="Runs the shipped example scripts through the real executor. No tokens spent.",
+        value=not SERVER_KEY,
+        help="Replays the shipped example scripts through the real executor. No tokens spent.",
     )
 
-    api_key = ""
+    typed_key = ""
     model = DEFAULT_MODEL
-    max_repairs = DEFAULT_MAX_REPAIRS
+    max_repairs = min(DEFAULT_MAX_REPAIRS, MAX_REPAIRS_UI)
+    reasoning_effort = None
     if not demo_mode:
-        api_key = st.text_input(
+        typed_key = st.text_input(
             "xAI API key",
-            value=os.getenv("XAI_API_KEY", ""),
+            value="",  # never prefill: a password field still ships its value to the browser
             type="password",
-            help="console.x.ai → API keys. Stored in this session only, never on disk.",
-        )
+            placeholder="using the server key from .env" if SERVER_KEY else "xai-…",
+            help="console.x.ai → API keys. Kept in this browser session only, never on disk.",
+        ).strip()
+        known = st.session_state.get("models") or []
         model = st.selectbox(
-            "Model", [DEFAULT_MODEL, "grok-4", "grok-4-fast-non-reasoning"],
-            help="grok-4.7 is the default: tool calling, 500k context, $2/$6 per Mtok.",
+            "Model",
+            list(dict.fromkeys([DEFAULT_MODEL] + [m for m in known if m.startswith("grok")])),
+            accept_new_options=True,
+            help="Type any model id. 'Check connection' lists the ids your key can use.",
         )
+        if st.button("Check connection", width="stretch"):
+            try:
+                st.session_state["models"] = list_models(typed_key or SERVER_KEY, DEFAULT_BASE_URL)
+                st.session_state.pop("models_error", None)
+            except Exception as exc:  # noqa: BLE001 - 401, network, ...
+                st.session_state["models_error"] = api_error_text(exc)
+            st.rerun()
+        if st.session_state.get("models_error"):
+            st.error(st.session_state["models_error"])
+        elif known:
+            if model in known:
+                st.success(f"Connected · `{model}` is available ({len(known)} models).")
+            else:
+                st.warning(f"Connected, but `{model}` is not in this key's model list.")
         max_repairs = st.slider(
-            "Self-correction rounds", 0, 3, DEFAULT_MAX_REPAIRS,
+            "Self-correction rounds", 0, MAX_REPAIRS_UI, max_repairs,
             help="How many times the agent may repair a failing script before giving up.",
         )
+        effort = st.selectbox("Reasoning effort", ["model default", "low", "medium", "high",
+                                                   "xhigh"])
+        reasoning_effort = None if effort == "model default" else effort
 
     st.divider()
     st.subheader("Examples")
-    st.caption("Load a prompt a reviewer can run in one click.")
+    st.caption("One click loads a prompt and runs it. In demo mode it replays the matching "
+               "script in `examples/`.")
     for key, meta in DEMO_PRESETS.items():
         if st.button(meta["label"], width="stretch", key=f"ex_{key}"):
             st.session_state["prompt"] = meta["prompt"]
@@ -79,14 +126,17 @@ with st.sidebar:
 
     st.divider()
     st.caption(
-        "Model-written code runs in a subprocess with imports limited to cadquery/math/numpy. "
-        "For a public deployment, put it in a container — see README · Limitations."
+        "Model-written code is checked (AST allow-list), then runs in a subprocess with "
+        "restricted builtins, no API keys in its environment and a timeout. Not a sandbox: "
+        "for a public deployment use a container, see README · Limitations."
     )
 
 # --------------------------------------------------------------------------------------
 # main — input
 # --------------------------------------------------------------------------------------
 st.markdown("### Describe the part, or snap your sketch")
+st.caption("Grok writes a CadQuery script → it runs locally → a failing build sends the real "
+           "error back to Grok → STL, STEP and the script, with a geometry check.")
 left, right = st.columns([3, 2], gap="large")
 
 with left:
@@ -99,19 +149,25 @@ with left:
     )
     run_col, opt_col = st.columns([1, 2])
     run_now = run_col.button("Generate part", type="primary", width="stretch")
-    show_edges = opt_col.checkbox("Show edges over the shading", value=False)
+    show_edges = opt_col.checkbox("Show feature edges", value=True)
+    if demo_mode:
+        preset = st.session_state.get("demo_preset", "l_bracket")
+        st.info(f"Demo mode replays `examples/{preset}.py` through the real CadQuery runner; "
+                "the text box is not sent anywhere. Pick an example in the sidebar, or switch "
+                "demo mode off to use Grok.")
 
 with right:
     sketch = st.file_uploader(
         "Hand sketch (optional)", type=["png", "jpg", "jpeg", "webp"],
-        help="A photo of a dimensioned sketch is sent to the model as an image.",
+        help="Sent to the model as an image. Dimensions in the text win over the drawing.",
     )
     if sketch is not None:
         st.image(sketch, caption="sketch input", width="stretch")
 
-if st.session_state.get("autorun") and not run_now:
+if st.session_state.get("autorun"):
     run_now = True
     st.session_state["autorun"] = False
+
 
 # --------------------------------------------------------------------------------------
 # run
@@ -120,61 +176,62 @@ def log_line(event: dict) -> str:
     kind = event["type"]
     if kind == "assistant_text":
         return f"**Grok** · {event['text']}"
+    if kind == "notice":
+        return f"ℹ️ {event['text']}"
     if kind == "repair":
-        return f"🔁 **repair {event['attempt']}** · {event.get('rationale') or 're-running with the traceback'}"
+        return (f"🔁 **repair {event['attempt']}** · "
+                f"{event.get('rationale') or 're-running with the traceback'}")
     if kind == "tool_call":
-        return f"⚙️ **execute_cadquery** (attempt {event['attempt']}, " \
-               f"{len(event['code'].splitlines())} lines)"
+        return (f"⚙️ **execute_cadquery** (attempt {event['attempt']}, "
+                f"{len(event['code'].splitlines())} lines)")
     if kind == "tool_result":
         res = event["result"]
+        g = res.get("geometry") or {}
+        bb = g.get("bounding_box_mm") or {}
         if res["ok"]:
-            g = res.get("geometry") or {}
-            bb = (g.get("bounding_box_mm") or {})
-            mesh = g.get("mesh") or {}
-            return (f"✅ built in {res['duration_s']}s · bbox "
-                    f"{bb.get('x')} × {bb.get('y')} × {bb.get('z')} mm · "
-                    f"V {g.get('volume_mm3'):,} mm³ · watertight {mesh.get('watertight')}")
-        return f"❌ **{res.get('error_type')}** · {res.get('error')}"
+            return (f"✅ built in {res['duration_s']}s · bbox {bb.get('x')} × {bb.get('y')} × "
+                    f"{bb.get('z')} mm · V {g.get('volume_mm3') or 0:,} mm³ · "
+                    f"{g.get('solid_count')} solid · valid {g.get('is_valid')}")
+        line = res.get("failing_line") or {}
+        where = f" · line {line.get('line')}" if line.get("line") else ""
+        return f"❌ **{res.get('error_type')}**{where} · {res.get('error')}"
     if kind == "usage":
-        return f"💸 {event['api_calls']} API calls · {event['usage']['total_tokens']} tokens " \
-               f"· ~${event['cost_usd']}"
+        u = event["usage"]
+        return (f"💸 {event['api_calls']} API calls · {u['prompt_tokens']:,} in "
+                f"({u['cached_tokens']:,} cached) · {u['output_tokens']:,} out "
+                f"({u['reasoning_tokens']:,} reasoning) · ~${event['cost_usd']}")
     return ""
 
 
-def run_stream(prompt_text: str, image_path: str | None):
-    if demo_mode:
-        preset = st.session_state.get("demo_preset", "l_bracket")
-        yield from run_demo(preset, out_dir=OUTPUT_ROOT / "demo")
-        return
-    cfg = AgentConfig(
-        api_key=api_key or None,
-        model=model,
-        max_repairs=max_repairs,
-        out_dir=OUTPUT_ROOT / time.strftime("%Y%m%d-%H%M%S"),
-    )
-    yield from run_agent(prompt_text, image_path, config=cfg)
-
-
 if run_now:
-    if not demo_mode and not (api_key or os.getenv("XAI_API_KEY")):
+    api_key = typed_key or SERVER_KEY
+    if demo_mode:
+        stream = run_demo(st.session_state.get("demo_preset", "l_bracket"),
+                          out_dir=OUTPUT_ROOT / "demo")
+    elif not api_key:
         st.error("Add an xAI API key in the sidebar, or switch on **Demo mode** to try the "
                  "pipeline without one.")
         st.stop()
-
-    image_path = None
-    if sketch is not None:
-        tmp_dir = OUTPUT_ROOT / "_input"
-        tmp_dir.mkdir(parents=True, exist_ok=True)
-        image_path = tmp_dir / f"sketch{Path(sketch.name).suffix.lower()}"
-        image_path.write_bytes(sketch.getbuffer())
+    elif not prompt.strip() and sketch is None:
+        st.warning("Describe the part or upload a sketch first.")
+        st.stop()
+    else:
+        cfg = AgentConfig(
+            api_key=api_key,
+            model=model or DEFAULT_MODEL,
+            max_repairs=max_repairs,
+            reasoning_effort=reasoning_effort,
+            out_dir=OUTPUT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}",
+        )
+        stream = run_agent(prompt, sketch.getvalue() if sketch is not None else None,
+                           config=cfg)
 
     status = st.status("Working…", expanded=True)
     log_box = status.empty()
     lines: list[str] = []
     final: dict | None = None
-
     try:
-        for event in run_stream(prompt, str(image_path) if image_path else None):
+        for event in stream:
             line = log_line(event)
             if line:
                 lines.append(line)
@@ -189,49 +246,59 @@ if run_now:
     if final is None:
         status.update(label="No result", state="error")
         st.stop()
-
     if final["ok"]:
         status.update(label=f"Built in {final['elapsed_s']}s · {final['attempts']} attempt(s)",
-                      state="complete")
+                      state="complete", expanded=False)
+    elif final.get("partial"):
+        status.update(label="Built, but the geometry check failed", state="error")
     else:
         status.update(label="Could not build the part", state="error")
     st.session_state["last"] = final
+    st.session_state["last_log"] = lines
+
 
 # --------------------------------------------------------------------------------------
 # result
 # --------------------------------------------------------------------------------------
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=8)
 def mesh_arrays(stl_bytes: bytes):
+    import numpy as np
     import trimesh
 
     mesh = trimesh.load(io.BytesIO(stl_bytes), file_type="stl", force="mesh")
-    return mesh.vertices.tolist(), mesh.faces.tolist()
+    # feature edges: neighbouring triangles that meet at more than 25 degrees
+    sharp = mesh.face_adjacency_edges[mesh.face_adjacency_angles > np.radians(25)]
+    return np.asarray(mesh.vertices), np.asarray(mesh.faces), np.asarray(sharp)
 
 
-def mesh_figure(stl_bytes: bytes, edges: bool = False):
+def mesh_figure(stl_bytes: bytes, edges: bool = True):
+    import numpy as np
     import plotly.graph_objects as go
 
-    v, f = mesh_arrays(stl_bytes)
-    xs, ys, zs = zip(*v)
-    i, j, k = zip(*f)
-
+    v, f, sharp = mesh_arrays(stl_bytes)
     traces = [
         go.Mesh3d(
-            x=xs, y=ys, z=zs, i=i, j=j, k=k,
+            x=v[:, 0], y=v[:, 1], z=v[:, 2], i=f[:, 0], j=f[:, 1], k=f[:, 2],
             color="#7d8ea8",
             flatshading=True,
-            lighting=dict(ambient=0.45, diffuse=0.75, specular=0.22,
-                          roughness=0.5, fresnel=0.12),
+            # epsilon 0: without it Plotly drops the normals of long fan triangles and draws
+            # dark "starbursts" around holes on flat faces
+            lighting=dict(ambient=0.45, diffuse=0.75, specular=0.22, roughness=0.5, fresnel=0.12,
+                          facenormalsepsilon=0, vertexnormalsepsilon=0),
             lightposition=dict(x=1500, y=-1200, z=2500),
+            hoverinfo="skip",
             name="part",
         )
     ]
-    if edges:
-        traces.append(
-            go.Mesh3d(x=xs, y=ys, z=zs, i=i, j=j, k=k, color="#10151c",
-                      flatshading=True, opacity=0.12, name="edges")
-        )
+    if edges and len(sharp):
+        seg = v[sharp]  # (n, 2, 3); NaN rows break the polyline between segments
+        gap = np.full((len(seg), 1), np.nan)
+        xs, ys, zs = (np.hstack([seg[:, :, axis], gap]).ravel() for axis in range(3))
+        traces.append(go.Scatter3d(x=xs, y=ys, z=zs, mode="lines", hoverinfo="skip",
+                                   line=dict(color="#1b1f27", width=2), name="edges"))
 
+    span = v.max(axis=0) - v.min(axis=0)
+    k = 1.0 + 0.35 * (1.0 - span[2] / max(float(span.max()), 1e-9))  # flat parts: step back
     fig = go.Figure(data=traces)
     fig.update_layout(
         margin=dict(l=0, r=0, t=0, b=0),
@@ -243,40 +310,76 @@ def mesh_figure(stl_bytes: bytes, edges: bool = False):
             xaxis=dict(visible=False),
             yaxis=dict(visible=False),
             zaxis=dict(visible=False),
-            camera=dict(eye=dict(x=1.5, y=-1.6, z=1.1)),
+            camera=dict(eye=dict(x=1.5 * k, y=-1.6 * k, z=1.1 * k)),
             bgcolor="white",
         ),
     )
     return fig
 
 
+def render_timeline(final: dict) -> None:
+    history = final.get("history") or []
+    if not history:
+        return
+    with st.expander(f"Self-correction timeline · {len(history)} attempt(s)",
+                     expanded=len(history) > 1):
+        previous = None
+        for h in history:
+            icon = "✅" if h.get("ok") else ("⚠️" if h.get("built") else "❌")
+            head = f"{icon} **Attempt {h['attempt']}**"
+            if not h.get("ok"):
+                head += f" · `{h.get('error_type')}` · {h.get('error')}"
+            st.markdown(head)
+            if h.get("rationale"):
+                st.caption(f"Grok: {h['rationale']}")
+            line = h.get("failing_line") or {}
+            if line.get("line"):
+                st.caption(f"failing line {line['line']}: `{line.get('code')}`")
+            if h.get("hint"):
+                st.caption(f"hint sent back: {h['hint']}")
+            if previous and previous.get("code") and h.get("code"):
+                diff = "\n".join(difflib.unified_diff(
+                    previous["code"].splitlines(), h["code"].splitlines(),
+                    f"attempt {previous['attempt']}", f"attempt {h['attempt']}",
+                    lineterm="", n=1))
+                if diff:
+                    st.code(diff, language="diff")
+            previous = h
+
+
 final = st.session_state.get("last")
 if final:
     st.divider()
-    if final["ok"] and final.get("files", {}).get("stl"):
-        stl_path = Path(final["files"]["stl"])
-        step_path = Path(final["files"]["step"]) if final["files"].get("step") else None
-        stl_bytes = stl_path.read_bytes()
+    files = final.get("files") or {}
+    stl_path = Path(files["stl"]) if files.get("stl") else None
+    if stl_path is not None and stl_path.exists():
+        if not final["ok"]:
+            st.warning(f"Built, but the geometry check failed: {final.get('error')}. "
+                       "Shown for inspection; do not use it as is.")
+        g = final.get("geometry") or {}
+        bb = g.get("bounding_box_mm") or {}
+        mesh = g.get("mesh") or {}
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Attempts", f"{final['attempts']}/{final.get('max_attempts', 1)}")
+        m2.metric("Wall time", f"{final['elapsed_s']} s")
+        m3.metric("API cost", "demo · $0" if final.get("demo") else f"~${final.get('cost_usd', 0)}")
+        m4.metric("Volume", f"{g.get('volume_mm3') or 0:,.0f} mm³")
 
+        stl_bytes = stl_path.read_bytes()
         view_col, info_col = st.columns([3, 2], gap="large")
         with view_col:
             st.plotly_chart(mesh_figure(stl_bytes, show_edges),
-                            width="stretch",
                             config={"displaylogo": False, "scrollZoom": True})
         with info_col:
-            g = final.get("geometry") or {}
-            bb = g.get("bounding_box_mm") or {}
-            mesh = g.get("mesh") or {}
             st.markdown("**Geometry check**")
             st.dataframe(
                 {
                     "quantity": ["bounding box X / Y / Z", "volume", "surface area",
-                                 "solids", "BRep valid", "mesh watertight",
-                                 "mesh Δ volume"],
+                                 "solids", "BRep valid", "mesh watertight", "mesh Δ volume"],
                     "value": [
-                        f"{bb.get('x')} × {bb.get('y')} × {bb.get('z')} mm",
-                        f"{g.get('volume_mm3'):,} mm³",
-                        f"{g.get('surface_area_mm2'):,} mm²",
+                        " × ".join(f"{bb.get(a) or 0:.1f}" for a in "xyz") + " mm",
+                        f"{g.get('volume_mm3') or 0:,} mm³",
+                        f"{g.get('surface_area_mm2') or 0:,} mm²",
                         str(g.get("solid_count")),
                         str(g.get("is_valid")),
                         str(mesh.get("watertight")),
@@ -286,30 +389,24 @@ if final:
                 hide_index=True,
                 width="stretch",
             )
-
-            st.download_button("⬇ STL", stl_bytes, file_name=stl_path.name,
-                               mime="model/stl", width="stretch")
-            if step_path and step_path.exists():
+            for note in final.get("warnings") or []:
+                st.caption(f"note: {note}")
+            st.download_button("⬇ STL", stl_bytes, file_name=stl_path.name, mime="model/stl",
+                               width="stretch", on_click="ignore")
+            step_path = Path(files["step"]) if files.get("step") else None
+            if step_path is not None and step_path.exists():
                 st.download_button("⬇ STEP", step_path.read_bytes(), file_name=step_path.name,
-                                   mime="application/step", width="stretch")
+                                   mime="model/step", width="stretch", on_click="ignore")
             st.download_button("⬇ CadQuery .py", (final.get("code") or "").encode("utf-8"),
-                               file_name="part.py", mime="text/x-python",
-                               width="stretch")
-
-            meta_bits = [f"{final['attempts']} attempt(s)",
-                         f"{final['elapsed_s']}s"]
-            if not final.get("demo"):
-                meta_bits += [f"{final['api_calls']} API call(s)",
-                              f"~${final['cost_usd']}"]
-            else:
-                meta_bits.append("demo · no API call")
-            st.caption(" · ".join(meta_bits))
-
-        with st.expander("CadQuery source", expanded=False):
-            st.code(final.get("code") or "", language="python")
+                               file_name=f"{stl_path.stem}.py", mime="text/x-python",
+                               width="stretch", on_click="ignore")
+            if final.get("model"):
+                st.caption(f"model `{final['model']}` · {final.get('api_calls', 0)} API call(s)")
 
         if final.get("text"):
             st.info(final["text"])
+        with st.expander("CadQuery source", expanded=False):
+            st.code(final.get("code") or "", language="python")
     else:
         st.error(final.get("error") or final.get("text") or "No model was built.")
         if final.get("result"):
@@ -318,6 +415,11 @@ if final:
         if final.get("code"):
             with st.expander("Last script"):
                 st.code(final["code"], language="python")
+
+    render_timeline(final)
+    if st.session_state.get("last_log"):
+        with st.expander("Run log", expanded=False):
+            st.markdown("\n\n".join(st.session_state["last_log"]))
 else:
     st.info("Press **Generate part**, or pick an example in the sidebar. Demo mode needs no "
             "API key and shows the three reference parts in `examples/`.")

@@ -1,14 +1,16 @@
+# Python 3.11+ (CadQuery 2.8 requires it). Tested with Python 3.13 and the versions noted.
+
 # Core
-openai>=1.40.0
+openai>=1.40.0             # tested 3.65
 python-dotenv>=1.0.0
 
 # UI
-streamlit>=1.50.0
+streamlit>=1.50.0          # tested 1.50 and 1.68
 
 # CAD + geometry verification
-cadquery>=2.8.0
-trimesh>=3.9.0
-plotly>=5.20.0
+cadquery>=2.8.0            # tested 2.8.0 (OCP 7.9)
+trimesh>=3.9.0             # tested 5.2
+plotly>=5.20.0             # tested 7.2
 
 # Image handling for sketch input and preview rendering
 pillow>=10.0.0

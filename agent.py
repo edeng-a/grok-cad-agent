@@ -6,8 +6,9 @@ One loop, three steps:
     prompt (+ optional hand-sketch photo)
         └─► Grok writes a CadQuery script and calls the client tool `execute_cadquery`
                 └─► cad_exec.py runs it locally in a subprocess
-                        ├─ success → STL + STEP, bounding box, volume, watertight check
-                        └─ failure → the real traceback goes back to Grok, up to 3 repairs
+                        ├─ success → STL + STEP, bounding box, volume, single-solid/validity check
+                        └─ failure → error, failing line, repair hint and traceback go back
+                                     to Grok, up to 3 repairs
 
 Why a client-side tool: Grok stops when it wants code executed and hands the call to us,
 so the geometry kernel stays on the user's machine and every artifact is verifiable.
@@ -31,53 +32,118 @@ import os
 import re
 import sys
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Union
 
-from cad_exec import DEFAULT_TIMEOUT_S, MAX_TRACEBACK_CHARS, execute_cadquery_code
+ROOT = Path(__file__).resolve().parent
+
+
+def _load_dotenv() -> None:
+    """Load .env before any setting below is read. Real environment variables always win."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:  # python-dotenv is optional
+        return
+    load_dotenv(ROOT / ".env")
+    load_dotenv(Path.cwd() / ".env")
+
+
+_load_dotenv()  # must run before the settings below and before cad_exec reads CAD_TIMEOUT_S
+
+from cad_exec import MAX_TRACEBACK_CHARS, execute_cadquery_code  # noqa: E402
+
+
+def _env(name: str, default: str = "") -> str:
+    return (os.getenv(name) or default).strip()
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(_env(name) or default)
+    except ValueError:
+        return default
+
+
+def _env_optional_float(name: str) -> Optional[float]:
+    try:
+        return float(_env(name)) if _env(name) else None
+    except ValueError:
+        return None
+
 
 # --------------------------------------------------------------------------------------
-# Configuration
+# Configuration (every value can be overridden in .env, see .env.example)
 # --------------------------------------------------------------------------------------
-DEFAULT_BASE_URL = os.getenv("XAI_BASE_URL", "https://api.x.ai/v1")
-DEFAULT_MODEL = os.getenv("XAI_MODEL", "grok-4.7")
-DEFAULT_MAX_REPAIRS = int(os.getenv("CAD_MAX_REPAIRS", "3"))
-DEFAULT_TEMPERATURE = float(os.getenv("CAD_TEMPERATURE", "0.2"))
+DEFAULT_BASE_URL = _env("XAI_BASE_URL", "https://api.x.ai/v1")
+DEFAULT_MODEL = _env("XAI_MODEL", "grok-4.7")
+DEFAULT_MAX_REPAIRS = int(min(max(_env_float("CAD_MAX_REPAIRS", 3), 0), 6))
+# Optional sampling knobs. Unset = the model's own default. If the server rejects one,
+# the request is sent again without it (see _create_completion).
+DEFAULT_TEMPERATURE = _env_optional_float("CAD_TEMPERATURE")
+DEFAULT_REASONING_EFFORT = _env("XAI_REASONING_EFFORT") or None  # low | medium | high | xhigh
+DEFAULT_REQUEST_TIMEOUT_S = _env_float("XAI_TIMEOUT_S", 600.0)  # reasoning calls can be slow
+DEFAULT_SELF_CHECK = _env("CAD_SELF_CHECK", "1").lower() not in {"0", "false", "no", "off"}
 
-# grok-4.7 list price, USD per million tokens (docs.grok.com/developers/models).
-PRICE_INPUT_PER_MTOK = float(os.getenv("XAI_PRICE_INPUT", "2.0"))
-PRICE_OUTPUT_PER_MTOK = float(os.getenv("XAI_PRICE_OUTPUT", "6.0"))
+# grok-4.7 list prices in USD per million tokens (input / cached input / output). Reasoning
+# tokens are billed as output. Used only for the cost estimate; override when prices move.
+PRICE_INPUT_PER_MTOK = _env_float("XAI_PRICE_INPUT", 2.0)
+PRICE_CACHED_INPUT_PER_MTOK = _env_float("XAI_PRICE_CACHED_INPUT", 0.5)
+PRICE_OUTPUT_PER_MTOK = _env_float("XAI_PRICE_OUTPUT", 6.0)
 
-EXAMPLES_DIR = Path(__file__).resolve().parent / "examples"
+EXAMPLES_DIR = ROOT / "examples"
 
 SYSTEM_PROMPT = """\
-You are Grok CAD, a mechanical-design assistant. You turn a part description or a hand
-sketch into a parametric CadQuery (Python) program, and you repair that program from real
-execution feedback until the geometry builds.
+You are Grok CAD, a senior mechanical design engineer who writes CadQuery 2.x (Python).
+You turn a part description, optionally with a photo of a hand sketch, into ONE parametric
+CadQuery script, run it with the `execute_cadquery` tool, and repair it from the real
+execution report until it builds and passes the geometry checks.
 
-Modelling rules
-- Units are millimetres. Put the base of the part on the XY plane and grow it in +Z.
-- Write ONE self-contained Python 3 script. The only imports allowed are
-  `cadquery as cq`, `math` and `numpy as np`.
-- Assign the finished solid to a variable named `result` (a Workplane or a Shape).
-- Never call display(), show(), exporters, or touch files: the runner exports STL/STEP.
-- Put named parameters at the top (lengths, diameters, fillets) so the part stays
-  parametric, and comment each feature.
-- Keep the script under ~120 lines and keep the feature tree shallow: a short script that
-  builds is worth more than an elegant one that trips the kernel.
-- When a dimension is missing, choose a standard value and say which one you chose.
-  Reference values: M3 clearance 3.4, M4 clearance 4.5, M5 clearance 5.5, M6 clearance 6.6 mm.
-- Mechanical sanity: no zero-thickness walls, no self-intersecting cuts, holes must not
-  break through an edge, fillets/chamfers must be smaller than the material around them.
+# Contract (the runner enforces it)
+- Units are millimetres. The part sits on the XY plane (min z = 0) and grows in +Z; round
+  parts are centred on the Z axis. box() and cylinder() are centred by default, so pass
+  centered=(True, True, False) when the base must sit on z = 0.
+- One complete Python 3 script per call. Allowed imports: `import cadquery as cq`,
+  `import math`, `import numpy as np`. No other imports, no file or OS access, no
+  exporters, no show_object(): the runner exports STL and STEP itself.
+- Assign the finished part, a single solid, to a top-level variable named `result`.
+- Named parameters at the top with units in comments, one short comment per feature,
+  under ~120 lines. A plain sequence of features beats clever helper functions.
 
-Working with the tool
-- Call `execute_cadquery` with your script. Read the result before you answer.
-- If it returns ok=false, read the traceback and repair the exact failing line. Keep the
-  overall approach unless the approach itself is what failed (wrong plane, wrong selector).
-- Do not call the tool twice with an unchanged script.
-- When the build is ok, reply in 2-4 sentences: what was modelled, the key dimensions,
-  and what the validation said (volume, bounding box, watertightness).
+# Modelling playbook (what builds the first time)
+1. Base body first: box, cylinder, or a closed 2D profile (rect, circle, slot2D,
+   polyline(...).close()) extruded or revolved.
+2. Bosses and ribs: union them and let each overlap the body by 0.1-1 mm. Bodies that only
+   touch stay separate solids and fail the check.
+3. Holes and pockets: draw on `.faces(">Z").workplane()` or on
+   `cq.Workplane("XY").workplane(offset=z)`; use hole(d), cboreHole(d, cbore_d, depth) or
+   cskHole(d, csk_d, 90) with pushPoints / rarray(dx, dy, nx, ny) / polarArray(r, 0, 360, n).
+   Cutting tools overshoot the material by 1 mm on each side (no coincident faces).
+4. Fillets and chamfers last, on explicitly selected edges ('|Z', '>Z', '%CIRCLE',
+   .faces(">Z").edges()), radius below half of the thinnest wall next to the edge. Never
+   .edges().fillet() on everything.
+5. `.faces(sel).workplane()` needs exactly one planar face (or coplanar faces).
+6. Plane axes: "XY" local x->X, y->Y, extrudes +Z. "XZ" local x->X, y->Z, extrudes -Y.
+   "YZ" local x->Y, y->Z, extrudes +X.
+7. Real API only. Rounded plate: cq.Workplane("XY").rect(w, h).extrude(t).edges("|Z").fillet(r).
+
+# Missing information
+Never ask questions. Choose standard values for anything unspecified (ISO 273 medium
+clearance holes: M3 3.4, M4 4.5, M5 5.5, M6 6.6, M8 9.0 mm; 0.5 mm edge breaks) and list
+each assumption in the tool call's `rationale`. With a sketch photo, take layout and
+proportions from the image; dimensions in the text win, legible numbers on the sketch fill
+the gaps.
+
+# Working with the tool
+- Always call `execute_cadquery`; never answer with code in a chat message.
+- ok=false: read error_type, failing_line and hint, change the failing feature (smaller
+  radius, another selector, an overshooting cutter) and send the whole corrected script.
+  Keep what worked. Never resend an unchanged script.
+- ok=true: compare bounding_box_mm (with min/max) against the overall size and position
+  you intended; the kernel adds up to ~0.15 mm. If a size, position or feature is wrong, fix
+  it and call the tool once more. Otherwise reply without a tool call, in 2-4 sentences:
+  what was modelled, key dimensions, assumptions, and the check results.
 """
 
 TOOLS: List[Dict[str, Any]] = [
@@ -86,10 +152,11 @@ TOOLS: List[Dict[str, Any]] = [
         "function": {
             "name": "execute_cadquery",
             "description": (
-                "Execute a CadQuery Python script locally and export STL/STEP. "
-                "Returns ok, the error type and traceback when it fails, and the geometry "
-                "metadata (bounding box, volume, surface area, solid count) when it works. "
-                "The script must assign the finished solid to `result`."
+                "Run a complete CadQuery script locally, export STL/STEP and check the solid. "
+                "On success returns geometry: bounding box with min/max corners, volume, area, "
+                "solid count, BRep validity and an independent mesh check. On failure returns "
+                "error_type, error, the failing line, a repair hint and the traceback. The "
+                "script must assign the finished single solid to `result`."
             ),
             "parameters": {
                 "type": "object",
@@ -97,13 +164,14 @@ TOOLS: List[Dict[str, Any]] = [
                     "code": {
                         "type": "string",
                         "description": (
-                            "Complete CadQuery script. Imports: cadquery as cq, math, numpy as np. "
-                            "Must assign the finished solid to `result`."
+                            "Complete script. Imports: cadquery as cq, math, numpy as np. "
+                            "Assign the finished solid to `result`."
                         ),
                     },
                     "rationale": {
                         "type": "string",
-                        "description": "One sentence: the modelling approach, or what you changed.",
+                        "description": "1-2 sentences: the approach or what changed, plus "
+                                       "any dimension you assumed.",
                     },
                 },
                 "required": ["code"],
@@ -112,14 +180,20 @@ TOOLS: List[Dict[str, Any]] = [
     }
 ]
 
+NUDGE = (
+    "You have not called execute_cadquery yet. Do not ask questions: choose standard values "
+    "for anything unspecified, list them in `rationale`, and call execute_cadquery now with "
+    "the complete script."
+)
+
 DEMO_PRESETS: Dict[str, Dict[str, str]] = {
     "l_bracket": {
         "label": "L-bracket · 80×50×6 base, 4× M4 holes",
         "prompt": (
-            "An L-bracket for a NEMA 17 stepper mount: base plate 80 x 50 x 6 mm, upright "
-            "leg 54 mm tall at one end, 4x M4 clearance holes in the base (12 mm from the "
-            "edges, 30 mm apart) and 2x M4 clearance holes 30 mm up the leg. 1 mm chamfer "
-            "on the top edge of the leg."
+            "An L-bracket: base plate 80 x 50 x 6 mm, upright leg 54 mm tall at one end, "
+            "4x M4 clearance holes in the base (12 mm in from each end, 30 mm apart across "
+            "the width) and 2x M4 clearance holes 30 mm up the leg. 1 mm chamfer on the top "
+            "edges of the leg."
         ),
         "plan": (
             "Two boxes unioned on the XZ corner, then cut with two hole patterns: a vertical "
@@ -152,7 +226,8 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
         "label": "4-hole flange · OD 120, PCD 90, Ø40 bore",
         "prompt": (
             "A round flange: Ø120 outside, 12 mm thick plate, Ø40 centre bore, a raised hub "
-            "Ø70 x 8 mm on top, and 4x Ø14 bolt holes on a 90 mm bolt circle at 45 degrees."
+            "Ø70 x 8 mm on top, 4x Ø14 bolt holes on a 90 mm bolt circle at 45 degrees, and "
+            "0.8 mm chamfers on the circular edges."
         ),
         "plan": (
             "Plate plus hub unioned on the Z axis, a Ø40 bore cut through both, four Ø14 "
@@ -170,43 +245,38 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
 # --------------------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------------------
-def _load_dotenv() -> None:
-    try:
-        from dotenv import load_dotenv
-
-        load_dotenv()
-    except Exception:  # python-dotenv is optional
-        pass
+ImageInput = Union[str, "os.PathLike[str]", bytes, None]
 
 
-def _encode_image(path: str | os.PathLike[str], max_side: int = 1568) -> str:
-    """Return a data-URI for the sketch, downscaled to keep the request small."""
-    data = Path(path).read_bytes()
-    try:
-        from PIL import Image
+def _encode_image(image: Union[str, "os.PathLike[str]", bytes], max_side: int = 1568) -> str:
+    """Return a JPEG data-URI of the sketch: upright (EXIF), flattened on white, <= max_side."""
+    from PIL import Image, ImageOps
 
-        img = Image.open(io.BytesIO(data))
-        img = img.convert("RGB")
-        if max(img.size) > max_side:
-            img.thumbnail((max_side, max_side), Image.LANCZOS)
+    data = bytes(image) if isinstance(image, (bytes, bytearray)) else Path(image).read_bytes()
+    with Image.open(io.BytesIO(data)) as raw:
+        img = ImageOps.exif_transpose(raw)  # phone photos are often stored sideways
+        if img.mode in ("RGBA", "LA", "P"):
+            rgba = img.convert("RGBA")  # transparent PNG would otherwise turn black
+            img = Image.new("RGB", rgba.size, "white")
+            img.paste(rgba, mask=rgba.getchannel("A"))
+        else:
+            img = img.convert("RGB")
+        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=88)
-        data, mime = buf.getvalue(), "image/jpeg"
-    except Exception:
-        suffix = Path(path).suffix.lower().lstrip(".") or "png"
-        mime = "image/jpeg" if suffix in {"jpg", "jpeg"} else f"image/{suffix}"
-    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+        img.save(buf, format="JPEG", quality=90)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def build_user_message(prompt: str, image_path: Optional[str] = None) -> Dict[str, Any]:
+def build_user_message(prompt: str, image: ImageInput = None) -> Dict[str, Any]:
     """Text-only prompts stay a plain string; sketches become a multimodal content list."""
-    if not image_path:
+    prompt = (prompt or "").strip()
+    if image is None or (not isinstance(image, (bytes, bytearray)) and not str(image)):
         return {"role": "user", "content": prompt}
     return {
         "role": "user",
         "content": [
-            {"type": "text", "text": prompt},
-            {"type": "image_url", "image_url": {"url": _encode_image(image_path)}},
+            {"type": "text", "text": prompt or "Model the part shown in this sketch."},
+            {"type": "image_url", "image_url": {"url": _encode_image(image), "detail": "high"}},
         ],
     }
 
@@ -225,40 +295,161 @@ def extract_code_block(text: Optional[str]) -> Optional[str]:
     return code if "result" in code else None
 
 
-def _tool_result_for_model(result: Dict[str, Any]) -> str:
+def _normalise(code: str) -> str:
+    return "\n".join(line.rstrip() for line in code.strip().splitlines()
+                     if line.strip() and not line.strip().startswith("#"))
+
+
+def _tool_result_for_model(result: Dict[str, Any], attempt: int, max_attempts: int,
+                           may_revise: bool) -> str:
     """Trim the runner's report to what the model needs to repair or to summarise."""
-    payload: Dict[str, Any] = {"ok": result["ok"]}
+    payload: Dict[str, Any] = {"ok": result["ok"], "attempt": f"{attempt}/{max_attempts}"}
+    if result.get("geometry"):
+        payload["geometry"] = result["geometry"]
     if result["ok"]:
-        payload["geometry"] = result.get("geometry")
-        payload["files"] = {k: Path(v).name for k, v in (result.get("files") or {}).items() if v}
+        if result.get("warnings"):
+            payload["notes"] = result["warnings"]
+        payload["next"] = (
+            "Compare bounding_box_mm with the size and position you intended. If something is "
+            "wrong, fix it and call execute_cadquery once more; otherwise reply with the "
+            "summary and no tool call." if may_revise else
+            "Reply with the summary and no tool call."
+        )
     else:
-        payload["error_type"] = result.get("error_type")
-        payload["error"] = result.get("error")
-        payload["traceback"] = (result.get("traceback") or "")[:MAX_TRACEBACK_CHARS]
+        for key in ("error_type", "error", "failing_line", "problems", "hint"):
+            if result.get(key):
+                payload[key] = result[key]
+        tb = result.get("traceback") or ""
+        payload["traceback"] = tb[-MAX_TRACEBACK_CHARS:]  # keep the tail: the exception line
+        payload["attempts_left"] = max(0, max_attempts - attempt)
     return json.dumps(payload, ensure_ascii=False)
 
 
+# --- usage and cost -------------------------------------------------------------------
+_USAGE_KEYS = ("prompt_tokens", "cached_tokens", "completion_tokens", "reasoning_tokens",
+               "output_tokens", "total_tokens")
+
+
+def _get(obj: Any, name: str) -> Any:
+    return obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _add_usage(acc: Dict[str, int], usage: Any) -> None:
+    if usage is None:
+        return
+    prompt = _int(_get(usage, "prompt_tokens"))
+    completion = _int(_get(usage, "completion_tokens"))
+    total = _int(_get(usage, "total_tokens"))
+    cached = _int(_get(_get(usage, "prompt_tokens_details") or {}, "cached_tokens"))
+    reasoning = _int(_get(_get(usage, "completion_tokens_details") or {}, "reasoning_tokens"))
+    # xAI reports reasoning tokens outside completion_tokens (but inside total_tokens);
+    # OpenAI reports them inside. total - prompt is the billed output either way.
+    output = max(total - prompt, completion) if total else completion + reasoning
+    for key, value in (("prompt_tokens", prompt), ("cached_tokens", cached),
+                       ("completion_tokens", completion), ("reasoning_tokens", reasoning),
+                       ("output_tokens", output), ("total_tokens", total or prompt + output)):
+        acc[key] += value
+
+
+def estimate_cost_usd(usage: Dict[str, int]) -> float:
+    uncached = max(usage["prompt_tokens"] - usage["cached_tokens"], 0)
+    return round((uncached * PRICE_INPUT_PER_MTOK
+                  + usage["cached_tokens"] * PRICE_CACHED_INPUT_PER_MTOK
+                  + usage["output_tokens"] * PRICE_OUTPUT_PER_MTOK) / 1e6, 4)
+
+
+# --- API ------------------------------------------------------------------------------
 @dataclass
 class AgentConfig:
     api_key: Optional[str] = None
     model: str = DEFAULT_MODEL
     base_url: str = DEFAULT_BASE_URL
     max_repairs: int = DEFAULT_MAX_REPAIRS
-    temperature: float = DEFAULT_TEMPERATURE
-    timeout_s: float = DEFAULT_TIMEOUT_S
+    temperature: Optional[float] = DEFAULT_TEMPERATURE
+    reasoning_effort: Optional[str] = DEFAULT_REASONING_EFFORT
+    request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S
+    timeout_s: Optional[float] = None  # per CadQuery run; None = CAD_TIMEOUT_S or 90 s
+    self_check: bool = DEFAULT_SELF_CHECK
     out_dir: Path = Path("outputs")
     stem: str = "part"
 
 
 def _client(config: AgentConfig):
-    from openai import OpenAI  # imported lazily so --demo works without the SDK
-
     if not config.api_key:
         raise RuntimeError(
             "No XAI_API_KEY. Put it in .env (see .env.example) or pass --api-key / the "
             "sidebar field. Run with --demo to try the pipeline without a key."
         )
-    return OpenAI(api_key=config.api_key, base_url=config.base_url)
+    from openai import OpenAI  # imported lazily so --demo works without the SDK
+
+    return OpenAI(api_key=config.api_key, base_url=config.base_url,
+                  timeout=config.request_timeout_s, max_retries=2)
+
+
+def list_models(api_key: str, base_url: str = DEFAULT_BASE_URL) -> List[str]:
+    """Model ids this key can use (GET /v1/models). A cheap connection test: no tokens."""
+    client = _client(AgentConfig(api_key=api_key, base_url=base_url, request_timeout_s=20))
+    return sorted(m.id for m in client.models.list())
+
+
+def api_error_text(exc: Exception) -> str:
+    """Readable API error. xAI answers {"code": ..., "error": "<reason>"}, which the openai
+    SDK keeps in exc.body while str(exc) is only "Error code: 400"."""
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    detail = body.get("error", body) if isinstance(body, dict) else body
+    if isinstance(detail, dict):
+        detail = detail.get("message") or json.dumps(detail)
+    detail = str(detail or "").strip()
+    if not detail:
+        detail = (getattr(getattr(exc, "response", None), "text", "") or str(exc)).strip()
+    return f"{type(exc).__name__}" + (f" (HTTP {status})" if status else "") + f": {detail[:500]}"
+
+
+_SHEDDABLE = ("temperature", "reasoning_effort", "parallel_tool_calls")
+
+
+def _rejected_param(exc: Exception, request: Dict[str, Any]) -> Optional[str]:
+    """Optional parameter a 400/422 complains about (snake_case or camelCase), if any."""
+    if getattr(exc, "status_code", None) not in (400, 422):
+        return None
+    message = re.sub(r"[^a-z]", "", api_error_text(exc).lower())
+    for name in _SHEDDABLE:
+        if name in request and name.replace("_", "") in message:
+            return name
+    if request.get("tool_choice") == "required" and "toolchoice" in message:
+        return "tool_choice=required"
+    return None
+
+
+def _create_completion(client: Any, request: Dict[str, Any], dropped: set) -> Any:
+    """chat.completions.create that sheds optional parameters the server rejects."""
+    while True:
+        payload = {k: v for k, v in request.items() if k not in dropped}
+        if "tool_choice=required" in dropped and payload.get("tool_choice") == "required":
+            payload["tool_choice"] = "auto"
+        try:
+            return client.chat.completions.create(**payload)
+        except Exception as exc:  # noqa: BLE001 - re-raised unless a parameter can be shed
+            name = _rejected_param(exc, payload)
+            if name is None or name in dropped:
+                raise
+            dropped.add(name)
+
+
+def _local_summary(result: Dict[str, Any], attempt: int) -> str:
+    g = result.get("geometry") or {}
+    bb = g.get("bounding_box_mm") or {}
+    return (f"Built on attempt {attempt}: {bb.get('x')} × {bb.get('y')} × {bb.get('z')} mm, "
+            f"{g.get('volume_mm3')} mm³, {g.get('solid_count')} solid, BRep valid "
+            f"{g.get('is_valid')}.")
 
 
 # --------------------------------------------------------------------------------------
@@ -266,225 +457,249 @@ def _client(config: AgentConfig):
 # --------------------------------------------------------------------------------------
 def run_agent(
     prompt: str,
-    image_path: Optional[str] = None,
+    image_path: ImageInput = None,
     *,
     config: Optional[AgentConfig] = None,
+    client: Any = None,
     **kwargs: Any,
 ) -> Iterator[Dict[str, Any]]:
     """Run the agent and yield events as they happen.
 
-    Event types: "assistant_text", "tool_call", "tool_result", "repair", "usage", "final".
-    The final event carries the whole result: ok, code, artifacts, geometry, attempts, cost.
+    Event types: "assistant_text", "notice", "repair", "tool_call", "tool_result", "usage",
+    "final". The final event carries the whole result: ok, partial, code, files, geometry,
+    attempts, history (one entry per executed attempt), usage and cost.
+    ``image_path`` may be a path or the raw bytes of a PNG/JPEG/WEBP sketch.
     """
     cfg = config or AgentConfig(**kwargs)
-    if not cfg.api_key:
-        cfg.api_key = os.getenv("XAI_API_KEY")
+    cfg.api_key = cfg.api_key or _env("XAI_API_KEY") or None
     started = time.time()
-
-    messages: List[Dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        build_user_message(prompt, image_path),
-    ]
-
-    attempts = 0
+    run_id = uuid.uuid4().hex  # x-grok-conv-id: keeps one run on one cache server
     max_attempts = 1 + max(0, int(cfg.max_repairs))
-    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-    best: Optional[Dict[str, Any]] = None
-    last_error: Optional[Dict[str, Any]] = None
-    final_text = ""
+    usage = dict.fromkeys(_USAGE_KEYS, 0)
+    history: List[Dict[str, Any]] = []
+    seen: Dict[str, Dict[str, Any]] = {}  # normalised code -> result
+    state: Dict[str, Any] = {"attempts": 0, "best": None, "best_attempt": 0, "fallback": None,
+                             "last_error": None, "revisions": 0, "last_text": ""}
+    summary_text = ""
     api_calls = 0
+    dropped: set = set()
+    force_tool = nudged = False
+
+    def final_event(error: Optional[str] = None) -> Dict[str, Any]:
+        best, fallback = state["best"], state["fallback"]
+        chosen = best or fallback or state["last_error"]
+        built = bool(chosen and chosen.get("built"))
+        if best is not None:
+            text = summary_text or _local_summary(best, state["best_attempt"])
+        elif error or chosen:
+            text = error or chosen.get("error") or "The agent stopped without a buildable model."
+        elif state["last_text"]:
+            text = f"Grok replied without running a script: {state['last_text'][:600]}"
+        else:
+            text = "The agent stopped without a buildable model."
+        cost = estimate_cost_usd(usage)
+        return {
+            "type": "final", "ok": best is not None, "partial": best is None and built,
+            "demo": False, "text": text, "error": None if best is not None else text,
+            "code": (chosen or {}).get("code"), "result": chosen,
+            "geometry": chosen.get("geometry") if built else None,
+            "files": chosen.get("files") if built else None,
+            "warnings": (chosen or {}).get("warnings") or [],
+            "attempts": state["attempts"], "max_attempts": max_attempts, "history": history,
+            "model": cfg.model, "usage": usage, "api_calls": api_calls, "cost_usd": cost,
+            "elapsed_s": round(time.time() - started, 2),
+        }
+
+    def attempt(code: str, rationale: str) -> Iterator[Dict[str, Any]]:
+        """Execute one script; yields events, returns the runner's result."""
+        state["attempts"] += 1
+        n = state["attempts"]
+        if n > 1:
+            yield {"type": "repair", "attempt": n, "rationale": rationale}
+        yield {"type": "tool_call", "name": "execute_cadquery", "code": code,
+               "rationale": rationale, "attempt": n}
+        previous = seen.get(_normalise(code))
+        if previous is not None and not previous["ok"]:
+            result = {**previous, "error_type": "DuplicateScript", "duration_s": 0.0,
+                      "error": f"Identical to an earlier attempt that failed with "
+                               f"{previous.get('error_type')}: {previous.get('error')}"}
+            result["hint"] = "Resubmitting the same script gives the same result. Change the " \
+                             "line that failed."
+        elif previous is not None:
+            result = previous
+        else:
+            result = execute_cadquery_code(
+                code, out_dir=cfg.out_dir,
+                stem=cfg.stem if n == 1 else f"{cfg.stem}_try{n}", timeout_s=cfg.timeout_s)
+            seen[_normalise(code)] = result
+        yield {"type": "tool_result", "result": result, "attempt": n}
+        history.append({k: result.get(k) for k in (
+            "ok", "built", "error_type", "error", "failing_line", "hint", "problems",
+            "warnings", "duration_s", "code")} | {"attempt": n, "rationale": rationale})
+        if state["best"] is not None:
+            state["revisions"] += 1
+        if result["ok"]:
+            state["best"], state["best_attempt"] = result, n
+        elif result.get("built"):
+            state["fallback"] = result
+        else:
+            state["last_error"] = result
+        return result
 
     try:
-        client = _client(cfg)
-    except Exception as exc:  # noqa: BLE001
-        yield {"type": "final", "ok": False, "error": str(exc), "text": str(exc),
-               "attempts": 0, "demo": False, "elapsed_s": round(time.time() - started, 2)}
+        client = client or _client(cfg)
+        messages: List[Dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            build_user_message(prompt, image_path),
+        ]
+    except Exception as exc:  # noqa: BLE001 - missing key, unreadable image
+        yield final_event(f"{type(exc).__name__}: {exc}")
         return
 
-    # Hard safety stop: the model could keep asking for tools forever.
-    for _ in range(max_attempts + 3):
-        if attempts >= max_attempts and best is None:
+    while api_calls < max_attempts + 4:
+        best = state["best"]
+        if best is None and state["attempts"] >= max_attempts:
             break
-
+        may_revise = cfg.self_check and state["revisions"] == 0
+        summary_only = best is not None and (not may_revise or state["attempts"] >= max_attempts)
+        request: Dict[str, Any] = {
+            "model": cfg.model,
+            "messages": messages,
+            "tools": TOOLS,
+            "tool_choice": "none" if summary_only else ("required" if force_tool else "auto"),
+            "parallel_tool_calls": False,
+            "extra_headers": {"x-grok-conv-id": run_id},
+        }
+        if cfg.temperature is not None:
+            request["temperature"] = cfg.temperature
+        if cfg.reasoning_effort:
+            request["reasoning_effort"] = cfg.reasoning_effort
+        before = set(dropped)
         try:
-            response = client.chat.completions.create(
-                model=cfg.model,
-                messages=messages,
-                tools=TOOLS,
-                tool_choice="auto" if best is None else "none",
-                temperature=cfg.temperature,
-            )
-        except Exception as exc:  # noqa: BLE001 - surface auth/rate-limit errors as events
-            msg = f"{type(exc).__name__}: {exc}"
-            yield {"type": "final", "ok": False, "error": msg, "text": msg,
-                   "attempts": attempts, "demo": False,
-                   "elapsed_s": round(time.time() - started, 2)}
+            response = _create_completion(client, request, dropped)
+        except Exception as exc:  # noqa: BLE001 - auth, rate limit, network
+            if best is not None:  # the part is built; the closing summary is optional
+                yield {"type": "notice", "text": f"Summary call failed ({api_error_text(exc)}); "
+                                                 "showing the local report instead."}
+                break
+            yield final_event(api_error_text(exc))
             return
-
+        for name in sorted(dropped - before):
+            yield {"type": "notice", "text": f"The API rejected `{name}`; sent the request "
+                                             "again without it."}
         api_calls += 1
-        if getattr(response, "usage", None):
-            usage["prompt_tokens"] += getattr(response.usage, "prompt_tokens", 0) or 0
-            usage["completion_tokens"] += getattr(response.usage, "completion_tokens", 0) or 0
-            usage["total_tokens"] += getattr(response.usage, "total_tokens", 0) or 0
+        _add_usage(usage, getattr(response, "usage", None))
+        force_tool = False
 
-        message = response.choices[0].message
-        text = (message.content or "").strip()
+        choices = getattr(response, "choices", None) or []
+        message = choices[0].message if choices else None
+        text = ((getattr(message, "content", None) or "") if message else "").strip()
+        tool_calls = list(getattr(message, "tool_calls", None) or []) if message else []
         if text:
-            final_text = text
+            state["last_text"] = text
             yield {"type": "assistant_text", "text": text}
 
-        tool_calls = list(getattr(message, "tool_calls", None) or [])
-
         if tool_calls:
-            # Build the assistant turn by hand instead of model_dump(): OpenAI-compatible
-            # endpoints reject fields they do not know, and the SDK keeps adding them.
+            # Built by hand rather than model_dump(): OpenAI-compatible endpoints reject
+            # fields they do not know, and the SDK keeps adding them.
             assistant_turn: Dict[str, Any] = {
                 "role": "assistant",
                 "tool_calls": [
-                    {
-                        "id": call.id,
-                        "type": "function",
-                        "function": {"name": call.function.name,
-                                     "arguments": call.function.arguments or "{}"},
-                    }
+                    {"id": call.id, "type": "function",
+                     "function": {"name": call.function.name,
+                                  "arguments": call.function.arguments or "{}"}}
                     for call in tool_calls
                 ],
             }
             if text:
                 assistant_turn["content"] = text
             messages.append(assistant_turn)
-            for call in tool_calls:
-                name = getattr(call.function, "name", "")
-                try:
-                    args = json.loads(call.function.arguments or "{}")
-                except json.JSONDecodeError:
-                    args = {}
 
+            ran = False
+            for call in tool_calls:  # every tool_call id gets exactly one tool message
+                reply: Optional[str] = None
+                name = getattr(call.function, "name", "") or ""
                 if name != "execute_cadquery":
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "content": json.dumps({"ok": False,
-                                               "error": f"Unknown tool `{name}`. Use execute_cadquery."}),
-                    })
-                    continue
-
-                code = (args.get("code") or "").strip()
-                rationale = (args.get("rationale") or "").strip()
-                if not code:
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "content": json.dumps({"ok": False, "error": "No `code` argument received."}),
-                    })
-                    continue
-
-                attempts += 1
-                if attempts > 1:
-                    yield {"type": "repair", "attempt": attempts, "rationale": rationale}
-                yield {"type": "tool_call", "name": name, "code": code,
-                       "rationale": rationale, "attempt": attempts}
-
-                stem = cfg.stem if attempts == 1 else f"{cfg.stem}_try{attempts}"
-                result = execute_cadquery_code(
-                    code, out_dir=cfg.out_dir, stem=stem, timeout_s=cfg.timeout_s
-                )
-                yield {"type": "tool_result", "result": result, "attempt": attempts}
-
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "content": _tool_result_for_model(result),
-                })
-
-                if result["ok"]:
-                    best = result
+                    reply = json.dumps({"ok": False, "error": f"Unknown tool `{name}`. The only "
+                                                              "tool is execute_cadquery."})
+                elif ran:
+                    reply = json.dumps({"ok": False, "error": "Skipped: one script per turn. "
+                                                              "Read the result above first."})
+                elif summary_only or state["attempts"] >= max_attempts:
+                    reply = json.dumps({"ok": False, "error": "Skipped: no attempts left for "
+                                                              "this part. Reply with the summary."})
                 else:
-                    last_error = result
-
-                if attempts >= max_attempts and not result["ok"]:
-                    break
-            if best is not None:
-                # One last call so the model can close the loop in words (no tools).
-                continue
-            if attempts >= max_attempts:
-                break
+                    try:
+                        args = json.loads(call.function.arguments or "{}")
+                        if not isinstance(args, dict):
+                            raise ValueError("arguments are not a JSON object")
+                    except ValueError as exc:  # JSONDecodeError is a ValueError
+                        args = None
+                        reply = json.dumps({"ok": False, "error_type": "InvalidArguments",
+                                            "error": f"Tool arguments were not valid JSON ({exc}); "
+                                                     "the reply may have been cut off. Send the "
+                                                     "complete script again."})
+                    if args is not None:
+                        code = str(args.get("code") or "").strip()
+                        rationale = str(args.get("rationale") or "").strip()
+                        if not code:
+                            reply = json.dumps({"ok": False, "error_type": "MissingCode",
+                                                "error": "No `code` argument received."})
+                        else:
+                            ran = True
+                            had_best = state["best"] is not None
+                            result = yield from attempt(code, rationale)
+                            if had_best and not result["ok"]:
+                                reply = json.dumps({"ok": False, "error": result.get("error"),
+                                                    "next": f"This revision failed; attempt "
+                                                            f"{state['best_attempt']} stays the "
+                                                            "result. Reply with its summary and "
+                                                            "no tool call."})
+                            else:
+                                reply = _tool_result_for_model(
+                                    result, state["attempts"], max_attempts,
+                                    may_revise=bool(result["ok"] and cfg.self_check
+                                                    and not had_best
+                                                    and state["attempts"] < max_attempts))
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": reply})
             continue
 
-        # No tool call. Accept a fenced script as an implicit tool call.
+        # No tool call.
+        if best is not None:  # this is the closing summary
+            summary_text = text
+            break
         code = extract_code_block(text)
-        if code and attempts < max_attempts and best is None:
-            attempts += 1
-            yield {"type": "tool_call", "name": "execute_cadquery", "code": code,
-                   "rationale": "code block from the reply", "attempt": attempts}
-            result = execute_cadquery_code(
-                code, out_dir=cfg.out_dir,
-                stem=cfg.stem if attempts == 1 else f"{cfg.stem}_try{attempts}",
-                timeout_s=cfg.timeout_s,
-            )
-            yield {"type": "tool_result", "result": result, "attempt": attempts}
+        if code and state["attempts"] < max_attempts:  # accept a fenced script once
             messages.append({"role": "assistant", "content": text})
+            result = yield from attempt(code, "code block from the reply")
             messages.append({
                 "role": "user",
-                "content": "Execution report:\n" + _tool_result_for_model(result)
-                + "\nFix the script and call execute_cadquery again if ok=false.",
+                "content": "Execution report for the script in your last message:\n"
+                + _tool_result_for_model(result, state["attempts"], max_attempts, False)
+                + "\nFrom now on call execute_cadquery instead of pasting code.",
             })
-            if result["ok"]:
-                best = result
-            else:
-                last_error = result
             continue
-
+        if not nudged:  # a question or a plan instead of a tool call: ask once, then force
+            nudged = force_tool = True
+            if text:
+                messages.append({"role": "assistant", "content": text})
+            messages.append({"role": "user", "content": NUDGE})
+            yield {"type": "notice", "text": "No tool call in the reply; asking Grok to run the "
+                                             "script."}
+            continue
         break
 
-    cost = (usage["prompt_tokens"] / 1e6) * PRICE_INPUT_PER_MTOK + (
-        usage["completion_tokens"] / 1e6) * PRICE_OUTPUT_PER_MTOK
+    final = final_event()
     yield {"type": "usage", "usage": usage, "api_calls": api_calls,
-           "cost_usd": round(cost, 4)}
-
-    if best is not None:
-        yield {
-            "type": "final",
-            "ok": True,
-            "demo": False,
-            "text": final_text,
-            "code": best["code"],
-            "result": best,
-            "geometry": best.get("geometry"),
-            "files": best.get("files"),
-            "attempts": attempts,
-            "max_attempts": max_attempts,
-            "usage": usage,
-            "api_calls": api_calls,
-            "cost_usd": round(cost, 4),
-            "elapsed_s": round(time.time() - started, 2),
-        }
-        return
-
-    err = last_error or {}
-    yield {
-        "type": "final",
-        "ok": False,
-        "demo": False,
-        "text": final_text or err.get("error") or "The agent stopped without a buildable model.",
-        "code": err.get("code"),
-        "result": err or None,
-        "geometry": None,
-        "files": None,
-        "attempts": attempts,
-        "max_attempts": max_attempts,
-        "usage": usage,
-        "api_calls": api_calls,
-        "cost_usd": round(cost, 4),
-        "elapsed_s": round(time.time() - started, 2),
-    }
+           "cost_usd": final["cost_usd"]}
+    yield final
 
 
 # --------------------------------------------------------------------------------------
 # Demo mode — same event stream, pre-baked scripts, no API key
 # --------------------------------------------------------------------------------------
 def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
-             timeout_s: float = DEFAULT_TIMEOUT_S) -> Iterator[Dict[str, Any]]:
+             timeout_s: Optional[float] = None) -> Iterator[Dict[str, Any]]:
     """Replay a shipped example through the real executor so the UI works without a key."""
     if preset not in DEMO_PRESETS:
         preset = "l_bracket"
@@ -493,30 +708,37 @@ def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
     started = time.time()
 
     if not script.exists():
-        yield {"type": "final", "ok": False, "demo": True,
+        yield {"type": "final", "ok": False, "partial": False, "demo": True,
                "error": f"Example script missing: {script}", "text": "Example script missing.",
-               "attempts": 0, "elapsed_s": 0.0}
+               "attempts": 0, "history": [], "elapsed_s": 0.0}
         return
 
     code = script.read_text(encoding="utf-8")
     yield {"type": "assistant_text",
-           "text": f"[DEMO] Replaying `examples/{preset}.py` — no API call is made.\n\n{meta['plan']}"}
+           "text": f"[DEMO] Replaying `examples/{preset}.py`, no API call is made.\n\n{meta['plan']}"}
     yield {"type": "tool_call", "name": "execute_cadquery", "code": code,
            "rationale": meta["plan"], "attempt": 1}
-    result = execute_cadquery_code(code, out_dir=out_dir, stem=f"{preset}", timeout_s=timeout_s)
+    result = execute_cadquery_code(code, out_dir=out_dir, stem=preset, timeout_s=timeout_s)
     yield {"type": "tool_result", "result": result, "attempt": 1}
 
     yield {"type": "final",
            "ok": result["ok"],
+           "partial": not result["ok"] and result.get("built", False),
            "demo": True,
            "text": meta["summary"] if result["ok"] else (result.get("error") or "Build failed."),
+           "error": None if result["ok"] else result.get("error"),
            "code": code,
            "result": result,
            "geometry": result.get("geometry"),
            "files": result.get("files"),
+           "warnings": result.get("warnings") or [],
            "attempts": 1,
            "max_attempts": 1,
-           "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+           "history": [{k: result.get(k) for k in ("ok", "built", "error_type", "error",
+                                                   "failing_line", "hint", "duration_s", "code")}
+                       | {"attempt": 1, "rationale": meta["plan"]}],
+           "model": None,
+           "usage": dict.fromkeys(_USAGE_KEYS, 0),
            "api_calls": 0,
            "cost_usd": 0.0,
            "elapsed_s": round(time.time() - started, 2)}
@@ -529,6 +751,8 @@ def _print_event(event: Dict[str, Any]) -> None:
     kind = event["type"]
     if kind == "assistant_text":
         print(f"\n[grok] {event['text']}\n")
+    elif kind == "notice":
+        print(f"[note] {event['text']}")
     elif kind == "repair":
         print(f"\n[repair] attempt {event['attempt']} — {event.get('rationale', '')}")
     elif kind == "tool_call":
@@ -536,32 +760,36 @@ def _print_event(event: Dict[str, Any]) -> None:
               f"{len(event['code'].splitlines())} lines")
     elif kind == "tool_result":
         res = event["result"]
-        if res["ok"]:
-            g = res["geometry"]
+        g = res.get("geometry") or {}
+        if res.get("built"):
             bb = g["bounding_box_mm"]
-            print(f"[ok] {res['duration_s']}s  bbox {bb['x']}x{bb['y']}x{bb['z']} mm  "
-                  f"volume {g['volume_mm3']} mm^3  solids {g['solid_count']}  "
-                  f"watertight {g.get('mesh', {}).get('watertight')}")
-        else:
-            print(f"[fail] {res.get('error_type')}: {res.get('error')}")
-            if res.get("traceback"):
-                print("\n".join(res["traceback"].splitlines()[-12:]))
+            print(f"[{'ok' if res['ok'] else 'check'}] {res['duration_s']}s  "
+                  f"bbox {bb['x']}x{bb['y']}x{bb['z']} mm  volume {g['volume_mm3']} mm^3  "
+                  f"solids {g['solid_count']}  valid {g['is_valid']}  "
+                  f"watertight {(g.get('mesh') or {}).get('watertight')}")
+        if not res["ok"]:
+            line = res.get("failing_line") or {}
+            print(f"[fail] {res.get('error_type')}: {res.get('error')}"
+                  + (f"  (line {line.get('line')}: {line.get('code')})" if line else ""))
+            if res.get("hint"):
+                print(f"[hint] {res['hint']}")
     elif kind == "usage":
-        print(f"[usage] {event['api_calls']} calls, {event['usage']['total_tokens']} tokens, "
-              f"~${event['cost_usd']}")
+        u = event["usage"]
+        print(f"[usage] {event['api_calls']} calls, {u['prompt_tokens']} in "
+              f"({u['cached_tokens']} cached) / {u['output_tokens']} out "
+              f"({u['reasoning_tokens']} reasoning), ~${event['cost_usd']}")
     elif kind == "final":
-        status = "SUCCESS" if event["ok"] else "FAILED"
+        status = "SUCCESS" if event["ok"] else ("BUILT, CHECK FAILED" if event.get("partial")
+                                                else "FAILED")
         print(f"\n=== {status} in {event['elapsed_s']}s, {event['attempts']} attempt(s) ===")
-        files = event.get("files") or {}
-        for key, path in files.items():
+        for key, path in (event.get("files") or {}).items():
             if path:
                 print(f"  {key}: {path}")
-        if not event["ok"] and event.get("text"):
+        if event.get("text"):
             print(f"  {event['text']}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    _load_dotenv()
     parser = argparse.ArgumentParser(description="Grok CAD agent — text/sketch → CadQuery → STL/STEP")
     parser.add_argument("prompt", nargs="?", help="part description")
     parser.add_argument("--image", help="hand-sketch photo (jpg/png/webp)")
@@ -570,19 +798,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--out", default="outputs", help="output directory (default: outputs)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"default: {DEFAULT_MODEL}")
     parser.add_argument("--max-repairs", type=int, default=DEFAULT_MAX_REPAIRS,
-                        help="self-correction rounds after the first build (default: 3)")
+                        help=f"self-correction rounds after the first build (default: {DEFAULT_MAX_REPAIRS})")
+    parser.add_argument("--reasoning-effort", default=DEFAULT_REASONING_EFFORT,
+                        choices=["low", "medium", "high", "xhigh"],
+                        help="omit to use the model default")
+    parser.add_argument("--no-self-check", action="store_true",
+                        help="skip the bounding-box self-check after the first good build")
     parser.add_argument("--api-key", default=None, help="xAI API key (else XAI_API_KEY env)")
     parser.add_argument("--json", action="store_true", help="print the final event as JSON")
     args = parser.parse_args(argv)
 
     if args.demo:
         stream = run_demo(args.demo, out_dir=args.out)
-    elif args.prompt:
+    elif args.prompt or args.image:
         stream = run_agent(
-            args.prompt,
+            args.prompt or "",
             args.image,
             config=AgentConfig(api_key=args.api_key, model=args.model,
-                               max_repairs=args.max_repairs, out_dir=Path(args.out)),
+                               max_repairs=args.max_repairs,
+                               reasoning_effort=args.reasoning_effort,
+                               self_check=DEFAULT_SELF_CHECK and not args.no_self_check,
+                               out_dir=Path(args.out)),
         )
     else:
         parser.print_help()
@@ -591,16 +827,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     final: Optional[Dict[str, Any]] = None
     for event in stream:
-        if args.json:
-            if event["type"] == "final":
-                final = event
-            continue
-        _print_event(event)
         if event["type"] == "final":
             final = event
+        if not args.json:
+            _print_event(event)
 
     if args.json and final:
-        print(json.dumps(final, indent=2, ensure_ascii=False))
+        print(json.dumps(final, indent=2, ensure_ascii=False, default=str))
     return 0 if final and final["ok"] else 1
 
 

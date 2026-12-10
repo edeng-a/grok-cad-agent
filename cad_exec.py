@@ -5,105 +5,228 @@ fresh Python subprocess with a timeout, so a syntax error, an OCP/BRep kernel ex
 even a hard crash (segfault inside OpenCASCADE) comes back as data the model can repair,
 not as a dead Streamlit session.
 
+Defence in depth. Still NOT a sandbox: for a public deployment run it in a container
+(see README "Limitations").
+  1. AST guard before anything runs: imports limited to cadquery/math/numpy, no dunder
+     access, no open/eval/exec/getattr, no exporters/importers/numpy file helpers.
+  2. Runtime guard in the child: restricted builtins and an import hook with the same
+     allow-list, so a trick that slips past the AST check still cannot import os.
+  3. The child gets a scrubbed environment (no API keys or tokens), its own process group,
+     and on POSIX an address-space / file-size / CPU-time cap.
+
 Contract for a model script
 ---------------------------
 * imports limited to ``cadquery as cq``, ``math``, ``numpy as np``
-* the finished solid is assigned to a variable named ``result`` (Workplane or Shape)
-* no file I/O, no display/serve calls — exporting is done by this module
+* the finished single solid is assigned to a variable named ``result`` (Workplane or Shape)
+* no file I/O, no display/serve calls: exporting is done by this module
 
 Returns a plain dict (JSON-serialisable) with:
-    ok, error_type, error, traceback, stdout, stderr, code, files, geometry, duration_s
+    ok, built, error_type, error, failing_line, hint, problems, warnings, traceback,
+    stdout, stderr, code, files, geometry, duration_s
+``ok`` means built AND passed the geometry checks; ``built`` means STL/STEP were written.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 MAX_TRACEBACK_CHARS = 3500
 DEFAULT_TIMEOUT_S = 90.0
+ALLOWED_MODULES = frozenset({"cadquery", "math", "numpy"})
+
+
+def _env_number(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, "").strip() or default)
+    except ValueError:
+        return default
+
+
+def default_timeout_s() -> float:
+    """CAD_TIMEOUT_S from the environment (agent.py loads .env first), else 90 s."""
+    return _env_number("CAD_TIMEOUT_S", DEFAULT_TIMEOUT_S)
+
 
 # --------------------------------------------------------------------------------------
-# Static guard. This is a speed bump against the obvious footguns, NOT a sandbox:
-# the only real isolation is the subprocess + timeout, and for a public deployment you
-# should run this inside a container. See README "Limitations".
+# 1. Static guard (AST). Rejects a script before a process is spent on it, and reports
+#    syntax errors with the failing line in milliseconds instead of after a kernel import.
 # --------------------------------------------------------------------------------------
-_BLOCKED_IMPORTS = (
-    "os", "sys", "subprocess", "socket", "shutil", "pathlib", "requests", "urllib",
-    "http", "ctypes", "multiprocessing", "threading", "pickle", "importlib", "glob",
-)
-_IMPORT_RE = re.compile(r"^\s*(?:from\s+([A-Za-z_][\w.]*)|import\s+([A-Za-z_][\w.]*))")
-_BLOCKED_CALLS = re.compile(r"\b(__import__|eval|exec|compile|open|input)\s*\(")
-_ALLOWED_IMPORTS = {"cadquery", "math", "numpy", "cq"}
+_BLOCKED_NAMES = frozenset({
+    "open", "exec", "eval", "compile", "__import__", "input", "breakpoint", "help", "exit",
+    "quit", "globals", "locals", "vars", "getattr", "setattr", "delattr", "memoryview",
+    "__builtins__", "__loader__", "__spec__", "os", "sys", "subprocess", "exporters",
+    "importers", "occ_impl",
+})
+_BLOCKED_ATTRS = frozenset({
+    # modules that cadquery/numpy keep as attributes, and the calls that reach the OS
+    "os", "sys", "subprocess", "system", "popen", "environ", "tempfile", "io", "shutil",
+    "pathlib", "Path", "importlib", "builtins", "ctypes", "socket", "urllib", "http",
+    "pickle", "marshal", "glob", "signal", "threading", "multiprocessing", "platform",
+    "inspect", "gc", "runpy", "zipfile", "tarfile", "webbrowser",
+    # CAD / numpy file I/O
+    "exporters", "importers", "occ_impl", "vis", "ctypeslib", "f2py", "lib", "load", "loads",
+    "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "save", "savez",
+    "savez_compressed", "savetxt", "memmap", "DataSource", "dump", "dumps",
+    "read_text", "read_bytes", "write_text", "write_bytes",
+})
+_BLOCKED_PREFIXES = ("__", "export", "import")  # dunders, exportStl/exportStep/..., importStep/...
 
 
-def _static_guard(code: str) -> Optional[str]:
-    """Return a human-readable reason if the script trips the guard, else None."""
-    for raw in code.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        m = _IMPORT_RE.match(line)
-        if m:
-            module = (m.group(1) or m.group(2) or "").split(".")[0]
-            if module not in _ALLOWED_IMPORTS:
-                return (
-                    f"`import {module}` is not allowed. A model script may only import "
-                    "`cadquery as cq`, `math` or `numpy as np`."
-                )
-        if _BLOCKED_CALLS.search(line):
-            return (
-                "Dynamic execution or file access (`eval`/`exec`/`open`/`compile`) is not "
-                "allowed inside a model script. Build geometry only; exporting is handled "
-                "by the runner."
-            )
+def _bad_module_path(dotted: str) -> bool:
+    parts = dotted.split(".")
+    return parts[0] not in ALLOWED_MODULES or any(
+        p in _BLOCKED_ATTRS or p.startswith(_BLOCKED_PREFIXES) for p in parts[1:])
+
+
+def static_guard(code: str) -> Optional[Dict[str, Any]]:
+    """Return {error_type, error, failing_line} when the script must not run, else None."""
+    try:
+        tree = ast.parse(code, filename="<model>")
+    except SyntaxError as exc:
+        return {
+            "error_type": type(exc).__name__,
+            "error": f"{exc.msg} (line {exc.lineno})",
+            "failing_line": {"line": exc.lineno, "code": (exc.text or "").strip()},
+        }
+
+    lines = code.splitlines()
+
+    def blocked(node: ast.AST, why: str) -> Dict[str, Any]:
+        lineno = getattr(node, "lineno", 0)
+        text = lines[lineno - 1].strip() if 0 < lineno <= len(lines) else ""
+        return {"error_type": "BlockedScript", "error": f"{why} (line {lineno})",
+                "failing_line": {"line": lineno, "code": text}}
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _bad_module_path(alias.name):
+                    return blocked(node, f"`import {alias.name}` is not allowed; only cadquery, "
+                                         "math and numpy can be imported")
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if node.level or _bad_module_path(node.module or ""):
+                return blocked(node, f"`from {node.module or '.'} import ...` is not allowed; only "
+                                     "cadquery, math and numpy can be imported")
+            for alias in node.names:
+                if alias.name == "*" and root != "math":
+                    return blocked(node, f"`from {node.module} import *` is not allowed; import "
+                                         "the names you use")
+                if (alias.name in _BLOCKED_NAMES or alias.name in _BLOCKED_ATTRS
+                        or alias.name.startswith(_BLOCKED_PREFIXES)):
+                    return blocked(node, f"importing `{alias.name}` is not allowed in a model script")
+        elif isinstance(node, ast.Name) and node.id in _BLOCKED_NAMES:
+            return blocked(node, f"`{node.id}` is not available in a model script")
+        elif isinstance(node, ast.Attribute) and (
+                node.attr in _BLOCKED_ATTRS or node.attr.startswith(_BLOCKED_PREFIXES)):
+            return blocked(node, f"`.{node.attr}` is not allowed: build geometry only, the runner "
+                                 "exports STL/STEP itself")
     return None
 
 
 # --------------------------------------------------------------------------------------
-# Child process. Kept as a literal so a run needs only one temporary file.
+# 2. Child process. Kept as a literal so a run needs only one temporary file.
 # --------------------------------------------------------------------------------------
 _CHILD_SOURCE = r'''
-import json, sys, traceback
+import builtins, json, linecache, sys, traceback
 
 code_path, stl_path, step_path, meta_path = sys.argv[1:5]
-meta = {"ok": False, "error_type": None, "error": None, "traceback": None, "geometry": None}
+mem_mb, fsize_mb, cpu_s = (int(v) for v in sys.argv[5:8])
+ALLOWED = {"cadquery", "math", "numpy"}
+DENIED_BUILTINS = {"open", "exec", "eval", "compile", "input", "breakpoint", "help", "exit",
+                   "quit", "globals", "locals", "vars", "getattr", "setattr", "delattr",
+                   "memoryview", "__import__"}
+
+
+def apply_limits():
+    try:
+        import resource
+    except ImportError:  # Windows: the parent's timeout is the only limit
+        return
+    for kind, value in ((getattr(resource, "RLIMIT_AS", None), mem_mb << 20),
+                        (resource.RLIMIT_FSIZE, fsize_mb << 20),
+                        (resource.RLIMIT_CPU, cpu_s)):
+        if kind is None or value <= 0:
+            continue
+        try:
+            _soft, hard = resource.getrlimit(kind)
+            if hard != resource.RLIM_INFINITY:
+                value = min(value, hard)
+            resource.setrlimit(kind, (value, value))
+        except (ValueError, OSError):  # e.g. macOS refuses RLIMIT_AS
+            pass
+
+
+def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+    if level or name.partition(".")[0] not in ALLOWED:
+        raise ImportError(f"import of '{name}' is blocked: only cadquery, math and numpy")
+    return builtins.__import__(name, globals, locals, fromlist, level)
+
+
+def to_shape(result, cq):
+    if isinstance(result, cq.Assembly):
+        return result.toCompound()
+    if isinstance(result, cq.Sketch):
+        raise TypeError("`result` is a 2D cq.Sketch. Place it on a workplane and extrude it: "
+                        "cq.Workplane('XY').placeSketch(s).extrude(h)")
+    if isinstance(result, cq.Workplane):
+        shapes = [v for v in result.vals() if isinstance(v, cq.Shape)]
+        if not any(isinstance(v, (cq.Solid, cq.Compound)) for v in shapes):
+            kinds = ", ".join(sorted({type(v).__name__ for v in result.vals()})) or "nothing"
+            raise RuntimeError(f"`result` holds {kinds}, not a solid. The chain ends on a selector "
+                               "or an unfinished 2D sketch; finish it with extrude/cutThruAll/"
+                               "cutBlind/hole, or assign the solid before selecting faces or edges.")
+        return shapes[0] if len(shapes) == 1 else cq.Compound.makeCompound(shapes)
+    if isinstance(result, cq.Shape):
+        return result
+    raise TypeError(f"`result` must be a cq.Workplane or cq.Shape, not {type(result).__name__}")
+
+
+meta = {"ok": False, "error_type": None, "error": None, "traceback": None,
+        "failing_line": None, "geometry": None}
 try:
+    apply_limits()
     with open(code_path, "r", encoding="utf-8") as fh:
         src = fh.read()
+    # Register the source so tracebacks show the failing model line with carets.
+    linecache.cache["<model>"] = (len(src), None, src.splitlines(True), "<model>")
     import cadquery as cq
-    namespace = {"__name__": "cadquery_model", "cq": cq}
+
+    safe_builtins = {k: v for k, v in vars(builtins).items() if k not in DENIED_BUILTINS}
+    safe_builtins["__import__"] = guarded_import
+    noop = lambda *args, **kwargs: None  # CQ-editor habits must not cost a repair round
+    namespace = {"__name__": "cadquery_model", "__builtins__": safe_builtins, "cq": cq,
+                 "show_object": noop, "show": noop, "debug": noop, "log": noop}
     exec(compile(src, "<model>", "exec"), namespace)
 
     result = namespace.get("result")
     if result is None and callable(namespace.get("build")):
         result = namespace["build"]()
     if result is None:
-        raise RuntimeError(
-            "The script finished but defined no `result`. Assign the finished solid "
-            "to a variable named `result`."
-        )
+        raise RuntimeError("The script finished but defined no `result`. Assign the finished "
+                           "solid to a top-level variable named `result`.")
 
-    shape = result.val() if hasattr(result, "val") else result
-    if shape is None:
-        raise RuntimeError("`result` is empty.")
-
-    cq.exporters.export(result, stl_path, tolerance=0.05, angularTolerance=0.2)
-    cq.exporters.export(result, step_path)
+    shape = to_shape(result, cq)
+    cq.exporters.export(shape, stl_path, tolerance=0.05, angularTolerance=0.2)
+    cq.exporters.export(shape, step_path)
 
     bb = shape.BoundingBox()
     meta["geometry"] = {
         "bounding_box_mm": {
-            "x": round(float(bb.xlen), 3),
-            "y": round(float(bb.ylen), 3),
-            "z": round(float(bb.zlen), 3),
+            "x": round(bb.xlen, 3), "y": round(bb.ylen, 3), "z": round(bb.zlen, 3),
+            "min": [round(bb.xmin, 3), round(bb.ymin, 3), round(bb.zmin, 3)],
+            "max": [round(bb.xmax, 3), round(bb.ymax, 3), round(bb.zmax, 3)],
         },
         "volume_mm3": round(float(shape.Volume()), 2),
         "surface_area_mm2": round(float(shape.Area()), 2),
@@ -113,15 +236,18 @@ try:
         "is_valid": bool(shape.isValid()),
     }
     meta["ok"] = True
-except Exception as exc:  # noqa: BLE001 - every failure is data for the repair loop
-    meta.update(
-        {
-            "ok": False,
-            "error_type": type(exc).__name__,
-            "error": (str(exc) or type(exc).__name__)[:1500],
-            "traceback": traceback.format_exc()[:6000],
-        }
-    )
+except BaseException as exc:  # every failure is data for the repair loop
+    te = traceback.TracebackException.from_exception(exc)
+    model_frames = [f for f in te.stack if f.filename == "<model>"]
+    te.stack = traceback.StackSummary.from_list([f for f in te.stack if f.filename != __file__])
+    meta.update(ok=False, error_type=type(exc).__name__,
+                error=(str(exc).strip() or type(exc).__name__)[:1500],
+                traceback="".join(te.format())[-6000:])
+    if isinstance(exc, SyntaxError) and exc.lineno:
+        meta["failing_line"] = {"line": exc.lineno, "code": (exc.text or "").strip()}
+    elif model_frames:
+        meta["failing_line"] = {"line": model_frames[-1].lineno,
+                                "code": (model_frames[-1].line or "").strip()}
 finally:
     try:
         with open(meta_path, "w", encoding="utf-8") as fh:
@@ -130,14 +256,178 @@ finally:
         pass
 '''
 
+# --------------------------------------------------------------------------------------
+# 3. Repair hints: real CadQuery 2.8 / OCP 7.9 error signatures → what usually fixes them.
+# --------------------------------------------------------------------------------------
+_REPAIR_HINTS: List[Tuple["re.Pattern[str]", str]] = [(re.compile(p, re.I), h) for p, h in [
+    (r"BlockedScript",
+     "Only `import cadquery as cq`, `import math` and `import numpy as np` are allowed, with no "
+     "file, OS or exporter access. Delete that line; the runner exports STL/STEP itself."),
+    (r"SyntaxError|IndentationError",
+     "Python syntax error at the reported line: balance the brackets of multi-line chains and "
+     "send the complete script, not a fragment."),
+    (r"StdFail_NotDone|command not done|BRepFillet|ChFi3d|BRepOffset",
+     "The kernel could not build a fillet, chamfer, shell or boolean. The radius/length is "
+     "usually >= the smallest face or wall next to the edge: halve it, select fewer edges "
+     "('|Z', '>Z', '%CIRCLE' instead of .edges()), and apply fillets/chamfers last."),
+    (r"requires that edges be selected|No edges|empty selection",
+     "The selector matched nothing. '|Z' = edges parallel to Z, '>Z' = top-most, '<Z' = bottom-"
+     "most, '%CIRCLE' = circular edges. Select from a known face first: .faces('>Z').edges()."),
+    (r"No pending wires|No pending edges",
+     "extrude/cutBlind/cutThruAll need a closed 2D shape drawn on the current workplane first "
+     "(rect, circle, polyline(...).close(), slot2D). Draw it right before the 3D operation."),
+    (r"co-planar|multiple objects selected",
+     "The face selector returned several non-coplanar faces. Pick exactly one ('>Z', '<X', "
+     "'>Y[-2]'), or build the feature on cq.Workplane('XY').workplane(offset=z) and cut/union it."),
+    (r"has no attribute",
+     "That method does not exist in CadQuery 2.x. Use the real API: rect, circle, polygon, "
+     "polyline, slot2D, extrude, revolve, loft, sweep, shell, hole, cboreHole, cskHole, "
+     "pushPoints, rarray, polarArray, fillet, chamfer, union, cut, intersect. Rounded plate: "
+     ".rect(w, h).extrude(t).edges('|Z').fillet(r)."),
+    (r"required positional argument|positional argument|unexpected keyword",
+     "Wrong call signature. box(length, width, height), cylinder(height, radius), hole(d, "
+     "depth=None), cboreHole(d, cboreDiameter, cboreDepth), cskHole(d, cskDiameter, cskAngle), "
+     "polarArray(radius, startAngle, angle, count), rarray(xSpacing, ySpacing, xCount, yCount), "
+     "slot2D(length, diameter), revolve(angleDegrees, axisStart, axisEnd)."),
+    (r"NameError",
+     "A name is used before it is defined or is misspelled. Define every parameter at the top; "
+     "cq, math and np are the only modules available."),
+    (r"defined no `result`|`result` (holds|is|must)",
+     "Assign the finished 3D solid to a top-level `result`. Do not end on a selector (.faces(), "
+     ".edges()) or on a 2D sketch that was never extruded or cut."),
+    (r"Bnd_Box is void|Null TopoDS|null shape|is empty",
+     "An operation produced an empty shape: a cut removed everything, or bodies do not overlap. "
+     "Check workplane offsets and signs; tool bodies must intersect the part."),
+    (r"VectorWithNullMagnitude|zero norm|gp_Dir",
+     "A direction is zero or two points coincide (revolve axis, zero-size loft profile, 0-length "
+     "line). Use distinct axis points, e.g. revolve(360, (0, 0, 0), (0, 1, 0))."),
+    (r"Standard_ConstructionError|Standard_Failure|Standard_DomainError|BRepBuilderAPI",
+     "OCC rejected the input geometry (degenerate or self-intersecting profile, repeated "
+     "point, zero-length edge). Close polylines with .close() and keep profiles simple."),
+    (r"Timeout",
+     "Too slow: union a list of bodies once instead of in a loop, avoid fillets on many edges, "
+     "avoid large patterns of tiny features."),
+    (r"ProcessDied",
+     "The kernel process crashed or hit the memory cap, usually on a degenerate boolean or "
+     "fillet. Simplify the last feature and let cutting tools overshoot by 1 mm."),
+    (r"no solid",
+     "End the chain on a 3D operation; a selector or a pending 2D sketch leaves no solid."),
+    (r"separate solids",
+     "Bodies meant to be one part do not overlap: extend each added feature 0.1-1 mm into the "
+     "base before union, and check workplane offsets and signs."),
+    (r"invalid BRep",
+     "A fillet/chamfer/shell probably ran through a face. Reduce the radius or wall thickness, "
+     "or apply it to fewer edges."),
+    (r"DuplicateScript",
+     "Resubmitting the same script gives the same result. Change the line that failed."),
+]]
 
-def _trim_traceback(text: Optional[str]) -> Optional[str]:
+
+def repair_hint(result: Dict[str, Any]) -> Optional[str]:
+    """Short, specific advice for the failure in ``result`` (or None)."""
+    text = f"{result.get('error_type') or ''}: {result.get('error') or ''}"
+    hints = [hint for pattern, hint in _REPAIR_HINTS if pattern.search(text)]
+    return " ".join(dict.fromkeys(hints))[:900] or None
+
+
+def check_geometry(geometry: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    """Problems send the script back for repair; notes are reported only.
+
+    A valid sphere exports a non-watertight STL (poles), so watertightness is a note, not a
+    problem. Multiple solids and an invalid BRep are problems: both look 'built' but are not
+    the single part that was asked for.
+    """
+    problems: List[str] = []
+    notes: List[str] = []
+    solids = int(geometry.get("solid_count") or 0)
+    if solids == 0:
+        problems.append("no solid: result is a face, wire or empty compound")
+    elif solids > 1:
+        problems.append(f"{solids} separate solids: features meant to be one part do not overlap")
+    if (geometry.get("volume_mm3") or 0) <= 0:
+        problems.append("zero volume")
+    if geometry.get("is_valid") is False:
+        problems.append("invalid BRep (self-intersection or a failed fillet/chamfer/shell)")
+    if (geometry.get("mesh") or {}).get("watertight") is False:
+        notes.append("STL mesh is not watertight (normal at sphere poles; otherwise check thin "
+                     "walls and shells)")
+    return problems, notes
+
+
+# --------------------------------------------------------------------------------------
+# helpers
+# --------------------------------------------------------------------------------------
+_SITE_PACKAGES = re.compile(r'File "[^"]*?[\\/](?:site|dist)-packages[\\/]')
+_SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|COOKIE|SESSION", re.I)
+_SECRET_PREFIXES = ("XAI_", "OPENAI_", "ANTHROPIC_", "AWS_", "AZURE_", "GOOGLE_", "GCP_",
+                    "GITHUB_", "GH_", "HF_", "STREAMLIT_")
+_DEATH_REASONS = {"SIGSEGV": "segfault inside OpenCASCADE", "SIGKILL": "killed: memory cap or OOM",
+                  "SIGXCPU": "CPU time limit", "SIGXFSZ": "output file size limit",
+                  "SIGABRT": "kernel abort", "ACCESS_VIOLATION": "access violation in the kernel"}
+
+
+def _clean_traceback(text: Optional[str]) -> Optional[str]:
+    """Drop local site-packages paths (shorter, and no user names in the prompt), keep the tail."""
     if not text:
         return text
-    text = text.strip()
+    text = _SITE_PACKAGES.sub('File "', text.strip())
     if len(text) <= MAX_TRACEBACK_CHARS:
         return text
     return "...(trimmed)...\n" + text[-MAX_TRACEBACK_CHARS:]
+
+
+def _child_env() -> Dict[str, str]:
+    """Everything the interpreter and OCC need, never an API key or token."""
+    env = {k: v for k, v in os.environ.items()
+           if not _SECRET_NAME.search(k) and not k.upper().startswith(_SECRET_PREFIXES)}
+    env.update(PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1",
+               MALLOC_ARENA_MAX="2")  # keeps virtual memory far below the RLIMIT_AS cap
+    return env
+
+
+def _new_process_group() -> Dict[str, Any]:
+    if os.name == "posix":
+        return {"start_new_session": True}
+    return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _tail(path: Path, limit: int = 4000) -> str:
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - limit))
+            return fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _death_reason(returncode: Optional[int]) -> str:
+    if returncode is None or returncode == 0:
+        return ""
+    if returncode in (3221225477, -1073741819):  # Windows 0xC0000005
+        name = "ACCESS_VIOLATION"
+    elif returncode < 0:
+        try:
+            name = signal.Signals(-returncode).name
+        except ValueError:
+            name = f"signal {-returncode}"
+    else:
+        return f"exit code {returncode}"
+    return f"{name}: {_DEATH_REASONS.get(name, 'killed')}"
 
 
 def _mesh_check(stl_path: Path, brep_volume: Optional[float]) -> Optional[Dict[str, Any]]:
@@ -147,11 +437,11 @@ def _mesh_check(stl_path: Path, brep_volume: Optional[float]) -> Optional[Dict[s
     except Exception:
         return None
     try:
-        mesh = trimesh.load(str(stl_path), force="mesh")
-        vol = float(mesh.volume)
-        delta = None
-        if brep_volume:
-            delta = round((vol - brep_volume) / brep_volume * 100.0, 3)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # trimesh warns on degenerate input; we report it
+            mesh = trimesh.load(str(stl_path), force="mesh")
+            vol = float(mesh.volume)
+        delta = round((vol - brep_volume) / brep_volume * 100.0, 3) if brep_volume else None
         return {
             "triangles": int(len(mesh.faces)),
             "vertices": int(len(mesh.vertices)),
@@ -163,142 +453,118 @@ def _mesh_check(stl_path: Path, brep_volume: Optional[float]) -> Optional[Dict[s
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+# --------------------------------------------------------------------------------------
+# public entry point
+# --------------------------------------------------------------------------------------
 def execute_cadquery_code(
     code: str,
     *,
     out_dir: os.PathLike | str = "outputs",
     stem: str = "model",
-    timeout_s: float = DEFAULT_TIMEOUT_S,
+    timeout_s: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Run one CadQuery script in a subprocess and return {ok, traceback, files, geometry, ...}."""
+    timeout_s = float(timeout_s or default_timeout_s())
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", stem) or "model"
-
-    stl_path = out / f"{stem}.stl"
-    step_path = out / f"{stem}.step"
-    script_path = out / f"{stem}.py"
+    stl_path, step_path, script_path = (out / f"{stem}{ext}" for ext in (".stl", ".step", ".py"))
 
     started = time.time()
     result: Dict[str, Any] = {
-        "ok": False,
-        "error_type": None,
-        "error": None,
-        "traceback": None,
-        "stdout": "",
-        "stderr": "",
-        "code": code,
-        "files": {"stl": None, "step": None, "script": None},
-        "geometry": None,
-        "duration_s": 0.0,
+        "ok": False, "built": False, "error_type": None, "error": None, "failing_line": None,
+        "hint": None, "problems": [], "warnings": [], "traceback": None, "stdout": "",
+        "stderr": "", "code": code, "files": {"stl": None, "step": None, "script": None},
+        "geometry": None, "duration_s": 0.0,
     }
 
-    blocked = _static_guard(code)
-    if blocked:
-        result.update(
-            {
-                "error_type": "BlockedScript",
-                "error": blocked,
-                "traceback": f"BlockedScript: {blocked}",
-                "duration_s": round(time.time() - started, 2),
-            }
-        )
+    def finish(**updates: Any) -> Dict[str, Any]:
+        result.update(updates)
+        if not result["ok"]:
+            result["hint"] = repair_hint(result)
+        result["duration_s"] = round(time.time() - started, 2)
         return result
+
+    guard = static_guard(code)
+    if guard:
+        return finish(traceback=f"{guard['error_type']}: {guard['error']}", **guard)
 
     script_path.write_text(code, encoding="utf-8")
     result["files"]["script"] = str(script_path)
+    for stale in (stl_path, step_path):  # never report the previous run's file as this run's
+        stale.unlink(missing_ok=True)
 
-    # Everything temporary lives next to the outputs: TMPDIR on some hosts is a tiny tmpfs.
-    with tempfile.TemporaryDirectory(prefix=".run_", dir=str(out)) as tmp:
+    with tempfile.TemporaryDirectory(prefix=".run_", dir=str(out),
+                                     ignore_cleanup_errors=True) as tmp:
         tmpdir = Path(tmp)
         child = tmpdir / "run_model.py"
-        meta_path = tmpdir / "meta.json"  # tmpdir is absolute
+        meta_path = tmpdir / "meta.json"
+        out_log, err_log = tmpdir / "stdout.txt", tmpdir / "stderr.txt"
         child.write_text(_CHILD_SOURCE, encoding="utf-8")
+        argv = [sys.executable, str(child), str(script_path), str(stl_path), str(step_path),
+                str(meta_path), str(int(_env_number("CAD_MEMORY_MB", 4096))),
+                str(int(_env_number("CAD_MAX_FILE_MB", 512))), str(int(timeout_s) + 5)]
 
-        env = dict(os.environ)
-        env.setdefault("PYTHONIOENCODING", "utf-8")
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-
+        timed_out, returncode = False, None
         try:
-            proc = subprocess.run(
-                [sys.executable, str(child), str(script_path), str(stl_path),
-                 str(step_path), str(meta_path)],
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-                cwd=str(tmpdir),
-                env=env,
-            )
-            result["stdout"] = (proc.stdout or "")[-4000:]
-            result["stderr"] = (proc.stderr or "")[-4000:]
-        except subprocess.TimeoutExpired:
-            result.update(
-                {
-                    "error_type": "Timeout",
-                    "error": f"The script did not finish within {timeout_s:.0f}s.",
-                    "traceback": (
-                        f"Timeout after {timeout_s:.0f}s. Simplify the model "
-                        "(fewer boolean operations and fillets) or raise CAD_TIMEOUT_S."
-                    ),
-                    "duration_s": round(time.time() - started, 2),
-                }
-            )
-            return result
-        except Exception as exc:  # noqa: BLE001
-            result.update(
-                {
-                    "error_type": type(exc).__name__,
-                    "error": str(exc),
-                    "traceback": _trim_traceback(f"{type(exc).__name__}: {exc}"),
-                    "duration_s": round(time.time() - started, 2),
-                }
-            )
-            return result
+            # Output goes to files, not pipes: a script that prints gigabytes cannot fill the
+            # parent's memory, and RLIMIT_FSIZE stops it.
+            with open(out_log, "wb") as fo, open(err_log, "wb") as fe:
+                proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
+                                        cwd=str(tmpdir), env=_child_env(), **_new_process_group())
+                try:
+                    returncode = proc.wait(timeout=timeout_s)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    _kill_tree(proc)
+        except OSError as exc:
+            return finish(error_type=type(exc).__name__, error=str(exc),
+                          traceback=f"{type(exc).__name__}: {exc}")
 
-        meta: Dict[str, Any] = {}
-        if meta_path.exists():
-            try:
-                meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            except Exception:
-                meta = {}
+        result["stdout"], result["stderr"] = _tail(out_log), _tail(err_log)
+        if timed_out:
+            return finish(
+                error_type="Timeout",
+                error=f"The script did not finish within {timeout_s:.0f}s.",
+                traceback=(f"Timeout after {timeout_s:.0f}s. Simplify the model (fewer boolean "
+                           "operations and fillets) or raise CAD_TIMEOUT_S."),
+            )
+        try:
+            meta: Dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
 
     if not meta:
-        # The child died before it could write meta.json (kernel crash, OOM, kill).
+        # The child died before it could write meta.json (kernel crash, memory cap, kill).
+        reason = _death_reason(returncode)
         tail = (result["stderr"] or result["stdout"] or "").strip()
-        result.update(
-            {
-                "error_type": "ProcessDied",
-                "error": "The CAD kernel process exited without a result.",
-                "traceback": _trim_traceback(
-                    "ProcessDied: no metadata written. Child output tail:\n" + tail
-                ),
-                "duration_s": round(time.time() - started, 2),
-            }
+        return finish(
+            error_type="ProcessDied",
+            error="The CAD kernel process exited without a result"
+                  + (f" ({reason})." if reason else "."),
+            traceback=_clean_traceback(f"ProcessDied: {reason or 'no metadata written'}. "
+                                       f"Child output tail:\n{tail}"),
         )
-        return result
 
-    result.update(
-        {
-            "ok": bool(meta.get("ok")),
-            "error_type": meta.get("error_type"),
-            "error": meta.get("error"),
-            "traceback": _trim_traceback(meta.get("traceback")),
-            "geometry": meta.get("geometry"),
-        }
-    )
+    geometry = meta.get("geometry")
+    result.update(ok=bool(meta.get("ok")), error_type=meta.get("error_type"),
+                  error=meta.get("error"), failing_line=meta.get("failing_line"),
+                  traceback=_clean_traceback(meta.get("traceback")), geometry=geometry)
+    if not result["ok"] or not geometry:
+        return finish(ok=False)
 
-    if result["ok"] and stl_path.exists():
-        result["files"]["stl"] = str(stl_path)
-    if result["ok"] and step_path.exists():
-        result["files"]["step"] = str(step_path)
-
-    if result["geometry"]:
-        mesh = _mesh_check(stl_path, result["geometry"].get("volume_mm3"))
-        if mesh:
-            result["geometry"]["mesh"] = mesh
-
-    result["duration_s"] = round(time.time() - started, 2)
-    return result
+    result["built"] = True
+    result["files"]["stl"] = str(stl_path) if stl_path.exists() else None
+    result["files"]["step"] = str(step_path) if step_path.exists() else None
+    mesh = _mesh_check(stl_path, geometry.get("volume_mm3"))
+    if mesh:
+        geometry["mesh"] = mesh
+    problems, notes = check_geometry(geometry)
+    result["warnings"] = notes
+    if problems:
+        return finish(ok=False, problems=problems, error_type="GeometryCheck",
+                      error="; ".join(problems), traceback="GeometryCheck: " + "; ".join(problems))
+    return finish()
 
 
 if __name__ == "__main__":  # tiny smoke test:  python cad_exec.py
