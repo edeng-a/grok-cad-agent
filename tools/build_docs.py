@@ -442,35 +442,33 @@ def tests_text(d: Dict[str, Any]) -> str:
 # shared pieces
 # ======================================================================================
 CSS = r"""
-@font-face{font-family:"Space Grotesk";font-weight:500;src:url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Space Grotesk";font-weight:600;src:url(fonts/space-grotesk-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:"Space Grotesk";font-weight:700;src:url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
-:root{--ink:#0b0d12;--ink2:#383e4f;--ink3:#646c84;--rule:#c4cbe3;--rule2:#dfe4f4;--tint:#eef2ff;
---accent:#1240e0;--accent-t:#eef2ff;--ok:#1b7443;--ok-t:#e5f3ea;--near:#955800;--near-t:#fbf0dc;
---grid:linear-gradient(#e3e9fb .3mm,transparent .3mm) 0 0/5mm 5mm,linear-gradient(90deg,#e3e9fb .3mm,transparent .3mm) 0 0/5mm 5mm;
---disp:"Space Grotesk","Pretendard","Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+:root{--graphite:#1c1e21;--on-dark:#f2f2ef;--on-dark-m:#a3a8af;--orange:#eb5a10;--orange-ink:#b84300;
+--paper:#fafaf8;--paper2:#f0f0ec;--ink:#16181b;--ink2:#3a3e44;--ink3:#595e65;--rule:#c8cbcf;--rule2:#dcdedf;
+--tint:#f0f0ec;--accent:#b84300;--accent-t:#f0f0ec;--ok:#16181b;--ok-t:#f0f0ec;--near:#16181b;--near-t:#f0f0ec;
+--disp:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
 --bad:#b42318;--bad-t:#fbe8e6;--wait:#5d6975;--wait-t:#edf0f3;
 --sans:"Pretendard","Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
---mono:"JetBrains Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"JetBrains Mono","Pretendard",Consolas,monospace}
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:var(--sans);color:var(--ink);font-size:9.3pt;line-height:1.56;
 word-break:keep-all;overflow-wrap:break-word;background:#d9dde1}
-.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:#fff;overflow:hidden;
+.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:var(--paper);overflow:hidden;
 padding:17mm 14mm 14mm;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .landscape .page{width:297mm;height:210mm;padding:15mm 16mm 13mm}
 @media print{body{background:none}.page{margin:0;box-shadow:none;break-after:page}
 .page:last-child{break-after:auto}}
-.run-head{position:absolute;left:0;right:0;top:0;height:9mm;padding:0 14mm;display:flex;align-items:center;
-justify-content:space-between;font-size:7.6pt;font-weight:600;color:#fff;background:var(--accent)}
-.run-head span:last-child{font-weight:500;color:#d6defd}
+.secbar{position:absolute;left:0;right:0;top:0;display:flex;gap:.8mm;height:2.4mm}
+.secbar i{flex:1;background:var(--graphite)}.secbar i.on{background:var(--orange)}
+.seclabel{position:absolute;left:14mm;top:8.6mm;font-size:8pt;font-weight:700;color:var(--ink3)}
+.seclabel b{font:500 8pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-right:2.4mm}
 .run-foot{position:absolute;left:14mm;right:14mm;bottom:6mm;display:flex;justify-content:space-between;
-align-items:baseline;font-size:7.3pt;color:var(--ink3);border-top:.6pt solid var(--ink);padding-top:1.3mm}
-.run-foot span:last-child{font:700 10pt/1 var(--disp);color:var(--ink)}
-.landscape .run-head{padding:0 16mm}
+align-items:baseline;font-size:7.3pt;color:var(--ink3);border-top:.3mm solid var(--rule);padding-top:1.4mm}
+.run-foot span:last-child{font:500 7.6pt var(--mono);letter-spacing:.04em}
+.landscape .seclabel{left:16mm}
 .landscape .run-foot{left:16mm;right:16mm}
-h1{font-family:var(--disp);font-size:21pt;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 3mm}
-h2{font-family:var(--disp);font-size:11.8pt;line-height:1.3;font-weight:700;margin:5.5mm 0 2mm;letter-spacing:-.015em}
+h1{font-size:20pt;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:0 0 3mm}
+h2{font-size:11.6pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm}
 h3{font-size:9.6pt;font-weight:700;margin:3.5mm 0 1.2mm}
 p{margin:0 0 2.2mm}
 ul,ol{margin:0 0 2.5mm;padding-left:5mm}
@@ -478,32 +476,33 @@ li{margin:0 0 1.2mm}
 .lead{font-size:10.6pt;color:var(--ink2);line-height:1.62;margin:0 0 5mm}
 .small{font-size:7.9pt;color:var(--ink3);line-height:1.5}
 b,strong{font-weight:700}
-code{font-family:var(--mono);font-size:.86em;background:var(--tint);padding:.1mm .9mm}
-pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:#0b0d12;color:#e6eaf8;padding:2.6mm 3.4mm;
+code{font-family:var(--mono);font-size:.86em;background:var(--paper2);padding:.1mm .9mm}
+pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--paper2);color:var(--ink);padding:2.6mm 3.4mm;
 margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
-pre .c{color:#8f9bc4}
+pre .c{color:var(--ink3)}
 table{border-collapse:collapse;width:100%;font-size:8.2pt;line-height:1.45;margin:0 0 3mm}
-th{font-weight:700;color:var(--ink);text-align:left;border-bottom:.9pt solid var(--accent);
+th{font-weight:700;color:var(--ink);text-align:left;background:var(--paper2);border-bottom:.3mm solid var(--rule);
 padding:1.2mm 1.8mm 1mm;font-size:7.6pt;white-space:nowrap}
 td{border-bottom:.4pt solid var(--rule2);padding:1.15mm 1.8mm;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nw{white-space:nowrap}
-tr.total td{border-top:.6pt solid var(--ink);border-bottom:none;font-weight:700}
+tr.total td{background:var(--paper2);border-bottom:none;font-weight:700}
 tr.sub td{border-bottom:none;color:var(--ink3);padding-top:.4mm;padding-bottom:.4mm}
 td.k{color:var(--ink3);white-space:nowrap;width:1%}
-.chip{display:inline-block;font-size:7.2pt;font-weight:700;line-height:1.45;padding:0 1.5mm;
-border:.6pt solid currentColor;white-space:nowrap;vertical-align:.2mm}
-.chip.match{color:var(--ok);background:var(--ok-t)}.chip.near{color:var(--near);background:var(--near-t)}
-.chip.differs{color:var(--bad);background:var(--bad-t)}.chip.wait{color:var(--wait);background:var(--wait-t)}
+.chip{display:inline-block;font-size:7.2pt;font-weight:700;line-height:1.5;padding:0 1.5mm;border-radius:2px;
+border:.3mm solid var(--ink);white-space:nowrap;vertical-align:.2mm}
+.chip.match{background:var(--ink)!important;color:var(--on-dark)!important}
+.chip.near{background:transparent;color:var(--ink)!important}
+.chip.differs{border-color:var(--orange-ink);color:var(--orange-ink)!important;background:transparent!important}
+.chip.wait{border-color:var(--rule);color:var(--ink3)!important;background:transparent!important}
 figure{margin:0 0 3.5mm}
 figcaption{font-size:7.6pt;color:var(--ink3);margin-top:1.4mm;line-height:1.45}
 .shot{display:block;width:100%;border:.4pt solid var(--rule)}
 .crop{overflow:hidden;border:.4pt solid var(--rule)}
 .crop img{display:block;width:100%}
-.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--grid),#fff;
-border:.4pt solid var(--rule)}
+.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
 .rnd img{display:block;max-width:100%;max-height:100%;mix-blend-mode:multiply}
-.note{background:var(--tint);padding:3mm 3.6mm;margin:0 0 3mm}
+.note{border-top:.3mm solid var(--rule);border-bottom:.3mm solid var(--rule);padding:2.6mm 0;margin:0 0 3mm}
 .note p:last-child,.note ul:last-child{margin-bottom:0}
 .ph{background:#fff4c2;padding:0 .8mm;border-radius:.6mm}
 .missing{display:flex;align-items:center;justify-content:center;border:.5pt dashed var(--rule);
@@ -512,23 +511,23 @@ color:var(--ink3);font-size:8pt;min-height:30mm}
 .steps{list-style:none;padding:0;counter-reset:s}
 .steps>li{counter-increment:s;position:relative;padding-left:6.5mm;margin-bottom:2.2mm}
 .steps>li:before{content:counter(s);position:absolute;left:0;top:.15mm;width:4.4mm;height:4.4mm;
-background:var(--accent);color:#fff;font:700 7pt var(--disp);display:flex;
+border-radius:50%;background:var(--ink);color:var(--on-dark);font:500 6.6pt var(--mono);display:flex;
 align-items:center;justify-content:center}
 .toc{width:100%;font-size:10pt}
 .toc td{border-bottom:.4pt dotted var(--rule);padding:1.9mm 0}
 .toc td.num{width:12mm}
 svg.fig{width:100%;height:auto;display:block;color:var(--ink)}
 .tblock{position:absolute;right:8mm;bottom:8mm;border-collapse:collapse;font-size:7.8pt;margin:0}
-.tblock{background:#fff}
+.tblock{background:var(--paper)}
 .tblock td{border:.35mm solid var(--ink);padding:1.3mm 2mm;vertical-align:top}
 .tblock .k{display:block;font-size:6.3pt;color:var(--ink3);margin-bottom:.4mm}
-.tblock .big{font-size:11pt;font-weight:700;font-family:var(--disp)}
-.sheet{position:absolute;inset:0;width:100%;height:100%}
+.tblock .big{font-size:11pt;font-weight:700}
+.sheet{position:absolute;inset:0;width:100%;height:100%;color:#4a4e55}
 """
 
 SHEET_SVG = """<svg class="sheet" viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
-<rect x="8" y="8" width="{iw}" height="{ih}" fill="none" stroke="#14181d" stroke-width="0.35"/>
-<g stroke="#14181d" stroke-width="0.35">
+<rect x="8" y="8" width="{iw}" height="{ih}" fill="none" stroke="currentColor" stroke-width="0.35"/>
+<g stroke="currentColor" stroke-width="0.35">
 <line x1="{cx}" y1="0" x2="{cx}" y2="13"/><line x1="{cx}" y1="{hb}" x2="{cx}" y2="{h}"/>
 <line x1="0" y1="{cy}" x2="13" y2="{cy}"/><line x1="{wb}" y1="{cy}" x2="{w}" y2="{cy}"/></g></svg>"""
 
@@ -728,17 +727,24 @@ class Doc:
 
     def render(self, head_extra: str = "") -> str:
         out = []
+        sections = list(dict.fromkeys(sec for sec, _b, bare, _c in self.pages if not bare and sec))
+        total = len(self.pages)
         for i, (section, body, bare, cls) in enumerate(self.pages, 1):
+            n = sections.index(section) + 1 if section in sections else 0
+            bar = "".join(f'<i class="{"on" if k == n else ""}"></i>' for k in range(1, len(sections) + 1))
             chrome = "" if bare else (
-                f'<div class="run-head"><span>{esc(self.title)}</span><span>{esc(section)}</span></div>'
-                f'<div class="run-foot"><span>rev {esc(self.rev)}</span><span>{i}</span></div>')
+                f'<div class="secbar" aria-hidden="true">{bar}</div>'
+                f'<div class="seclabel"><b>{n:02d}</b>{esc(section)}</div>'
+                f'<div class="run-foot"><span>{esc(self.title)} · rev {esc(self.rev)}</span>'
+                f'<span>{i:02d} / {total:02d}</span></div>')
             out.append(f'<section class="page {cls}{" bare" if bare else ""}">{chrome}{body}</section>')
         body_html = "\n".join(out).replace("{{PAGES}}", str(len(self.pages)))
         for m in set(re.findall(r"\{\{P:([^}]+)\}\}", body_html)):
             body_html = body_html.replace("{{P:%s}}" % m, str(self.first_page(m)))
         size = "A4 landscape" if self.landscape else "A4"
         return (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{esc(self.title)}'
-                f'</title><style>@page{{size:{size};margin:0}}{CSS}{head_extra}</style></head>'
+                f'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap">'
+                f'<style>@page{{size:{size};margin:0}}{CSS}{head_extra}</style></head>'
                 f'<body class="{"landscape" if self.landscape else ""}">{body_html}</body></html>')
 
 
@@ -746,20 +752,22 @@ class Doc:
 # manual + catalog (A4 portrait)
 # ======================================================================================
 CATALOG_CSS = r"""
-.cover{padding:0;background:var(--grid),#fff}
-.cover:before{content:"";position:absolute;left:0;right:0;top:0;height:104mm;background:var(--accent)}
-.cover .in{position:absolute;left:20mm;right:20mm;top:24mm;color:#fff}
-.cover h1{font-size:48pt;line-height:1;letter-spacing:-.04em;margin:0}
-.cover .sub{font:500 18pt/1.2 var(--disp);letter-spacing:-.02em;margin:3mm 0 8mm;color:#d6defd}
-.cover .lead{max-width:150mm;color:#eef2ff}
-.cover .hero{position:absolute;left:9mm;right:9mm;top:104mm;height:128mm}
-.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(1.1);mix-blend-mode:multiply}
-.cover .facts{position:absolute;left:16mm;bottom:17mm;width:96mm;font-size:8.4pt;margin:0;padding:3mm 3mm 2mm 8mm;background:#fff;border:.35mm solid var(--ink)}
+.cover{padding:0;background:var(--graphite);color:var(--on-dark)}
+.cover .sheet{color:#4a4e55}
+.cover .in{position:absolute;left:20mm;right:20mm;top:26mm}
+.cover .in:before{content:"";display:block;width:20mm;height:2.4mm;background:var(--orange);margin-bottom:7mm}
+.cover h1{font-size:46pt;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0}
+.cover .sub{font-size:17pt;font-weight:500;margin:2.5mm 0 8mm;color:var(--on-dark-m)}
+.cover .lead{max-width:150mm;color:var(--on-dark)}
+.cover .hero{position:absolute;left:0;right:0;top:112mm;height:122mm;background:var(--paper2)}
+.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(.96);mix-blend-mode:multiply}
+.cover .facts{position:absolute;left:20mm;bottom:18mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm;color:var(--on-dark-m)}
 .cover .facts li{margin-bottom:1.3mm}
-.cover .tblock{width:84mm}
+.cover .tblock{width:84mm;background:var(--graphite);color:var(--on-dark)}
+.cover .tblock td{border-color:#4a4e55}.cover .tblock .k{color:var(--on-dark-m)}
 .part .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:3mm}
 .part .top h1{margin:0;font-size:19pt}
-.part .top .no{font:700 8.5pt var(--disp);color:var(--accent);margin-bottom:.5mm}
+.part .top .no{font:500 8.5pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-bottom:.5mm}
 .part .top .en{color:var(--ink3);margin-left:2.4mm;font-weight:500}
 .part .chips{display:flex;gap:1.4mm;flex-wrap:nowrap;flex-shrink:0}
 .part .rowa{display:grid;grid-template-columns:76mm 1fr;gap:6mm;height:54mm;margin-bottom:2mm}
@@ -770,8 +778,7 @@ CATALOG_CSS = r"""
 .part .rowc{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:2.5mm}
 .part .terms{font-size:7.7pt;margin:0}
 .part .terms td{padding:.8mm 1.4mm}
-.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--tint);
-padding:2mm 2.6mm;border-radius:1.2mm;margin:0}
+.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--paper2);padding:2mm 2.6mm;margin:0}
 .part .notes{font-size:8pt;line-height:1.55;margin:0 0 2mm}
 .part h3{margin:0 0 1mm;font-size:8.4pt}
 .ovw td{vertical-align:middle}
@@ -1147,28 +1154,31 @@ PORTFOLIO_CSS = r"""
 body{font-size:10pt}
 .landscape h1{font-size:23pt;margin-bottom:3mm}
 .landscape .lead{font-size:11.2pt}
-.pcover{padding:0;background:var(--grid),#fff}
-.pcover:before{content:"";position:absolute;left:0;top:0;bottom:0;width:134mm;background:var(--accent)}
-.pcover .l{position:absolute;left:22mm;top:26mm;width:100mm;z-index:2;color:#fff}
-.pcover .kicker{font-size:10pt;color:#d6defd;font-weight:600;margin-bottom:6mm}
-.pcover h1{font-size:32pt;line-height:1.12;letter-spacing:-.04em;margin:0 0 7mm}
-.pcover .lead{font-size:11.2pt;color:#eef2ff}
-.pcover .r{position:absolute;left:141mm;right:12mm;top:18mm;height:126mm}
-.pcover .r img{width:100%;height:100%;object-fit:contain;transform:scale(1.12);mix-blend-mode:multiply}
-.pcover .cap{position:absolute;right:22mm;top:146mm;font-size:8pt;color:var(--ink3);text-align:right}
-.pcover .who{position:absolute;left:22mm;bottom:20mm;font-size:10pt;line-height:1.7;color:#fff;z-index:2}
+.pcover{padding:0;background:var(--graphite);color:var(--on-dark)}
+.pcover .l{position:absolute;left:22mm;top:30mm;width:104mm;z-index:2}
+.pcover .l:before{content:"";display:block;width:20mm;height:2.4mm;background:var(--orange);margin-bottom:7mm}
+.pcover .kicker{font-size:10pt;color:var(--on-dark-m);font-weight:600;margin-bottom:4mm}
+.pcover h1{font-size:31pt;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin:0 0 7mm}
+.pcover .lead{font-size:11pt;color:var(--on-dark)}
+.pcover .r{position:absolute;left:146mm;right:0;top:0;height:150mm;background:var(--paper2)}
+.pcover .r img{width:100%;height:100%;object-fit:contain;transform:scale(.92);mix-blend-mode:multiply}
+.pcover .cap{color:var(--ink3)!important;position:absolute;right:22mm;top:146mm;font-size:8pt;color:var(--ink3);text-align:right}
+.pcover .who{position:absolute;left:22mm;bottom:20mm;font-size:10pt;line-height:1.7;color:var(--on-dark-m);z-index:2}
+.pcover .who b{color:var(--on-dark)}
 .pcover .who .ph{color:var(--ink)}
 .pcover .who b{font-size:14pt}
-.pcover .tblock{width:104mm}
+.pcover .tblock{width:104mm;background:var(--graphite);color:var(--on-dark)}
+.pcover .tblock td{border-color:#4a4e55}.pcover .tblock .k{color:var(--on-dark-m)}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 7mm;margin-top:1mm}
-.nums .n{font:700 26pt/1.02 var(--disp);letter-spacing:-.03em;color:var(--accent);font-variant-numeric:tabular-nums}
+.nums .n{font:600 24pt/1.05 var(--mono);letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.nums>div:last-child .n{color:var(--orange-ink)}
 .nums .t{font-size:8.4pt;color:var(--ink2);margin-top:1mm;line-height:1.45}
 .pgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:12mm}
 .strip{display:grid;grid-template-columns:1.25fr 5mm 1.1fr 5mm .9fr 5mm 1.1fr;align-items:center;gap:2mm;
 margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
-.strip .ar{text-align:center;color:var(--accent);font-size:13pt;font-weight:700}
+.strip .ar{text-align:center;color:var(--ink);font-size:13pt;font-weight:700}
 .strip h3{margin:0 0 1.2mm;font-size:8.4pt}
-.strip .prompt{font-size:7pt;line-height:1.45;background:var(--tint);padding:2mm 2.4mm;margin:0;color:var(--ink2)}
+.strip .prompt{font-size:7pt;line-height:1.45;background:var(--paper2);padding:2mm 2.4mm;margin:0;color:var(--ink2)}
 .strip pre{font-size:6.6pt;margin:0;padding:2mm 2.4mm;line-height:1.45}
 .strip .rnd{height:40mm}
 .strip .dwgs{display:block;width:100%;border:.4pt solid var(--rule)}
@@ -1194,7 +1204,7 @@ margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
 .fp li{margin-bottom:.9mm}
 .cols3{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:9mm}
 .stack{display:flex;flex-wrap:wrap;gap:1.6mm;margin-bottom:2mm}
-.stack span{font-size:8.2pt;border:.5pt solid var(--ink);padding:.4mm 1.8mm}
+.stack span{font-size:8.2pt;border:.3mm solid var(--rule);padding:.4mm 1.8mm}
 """
 
 DESIGN_NOTES = [

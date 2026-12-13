@@ -17,21 +17,16 @@ import build_docs as B
 
 FONT_CSS = ("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/"
             "pretendardvariable-dynamic-subset.min.css")
-MONO_CSS = ("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600"
-            "&family=Space+Grotesk:wght@500;600;700&display=swap")
+MONO_CSS = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
 
 CSS = r"""
-@font-face{font-family:"Space Grotesk";font-weight:700;src:local("Space Grotesk Bold"),url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e8ecfa);
---ink2:light-dark(#383e4f,#b8c0dc);--ink3:light-dark(#646c84,#8a93b3);--rule:light-dark(#c9d0e8,#26304f);
---tint:light-dark(#eef2ff,#111833);--accent:light-dark(#1240e0,#7b96ff);--cobalt:#1240e0;
---grid:linear-gradient(light-dark(#e3e9fb,#1a2347) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,light-dark(#e3e9fb,#1a2347) 1px,transparent 1px) 0 0/20px 20px;
---disp:"Space Grotesk","Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
---ok:light-dark(#1b7443,#6fd69b);--ok-t:light-dark(#e5f3ea,#15301f);--near:light-dark(#8a5200,#f1b545);
---near-t:light-dark(#fbf0dc,#33270f);--bad:light-dark(#b42318,#ff8f84);--bad-t:light-dark(#fbe8e6,#3b1815);
---wait:light-dark(#5d6975,#9ca7b1);--wait-t:light-dark(#e9edf1,#232a31);
+:root{color-scheme:light dark;--bg:light-dark(#fafaf8,#1c1e21);--ink:light-dark(#16181b,#f2f2ef);
+--ink2:light-dark(#3a3e44,#c9ccd0);--ink3:light-dark(#595e65,#a3a8af);--rule:light-dark(#c8cbcf,#3a3e44);
+--tint:light-dark(#f0f0ec,#26292d);--accent:light-dark(#b84300,#eb5a10);--graphite:#1c1e21;--orange:#eb5a10;
+--paper2:#f0f0ec;
+
 --sans:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
---mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"JetBrains Mono",Pretendard,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -39,17 +34,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 var(--sans)
 overflow-wrap:break-word;overflow-x:clip}
 a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
 .w{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--cobalt);color:#fff;border-bottom:1px solid rgba(255,255,255,.18)}
+header{background:var(--graphite);color:#f2f2ef;border-bottom:1px solid #3a3e44}
 header .w{display:flex;align-items:center;gap:18px;min-height:58px}
-header b{font:700 18px var(--disp);flex:none;letter-spacing:-.02em}
+header b{font-weight:800;font-size:17px;flex:none}
 .scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
-.scroll a{flex:none;text-decoration:none;color:#d6defd;font-size:15px;padding:9px 11px}
-.scroll a:hover,.scroll a:focus-visible{background:rgba(255,255,255,.14);color:#fff}
+.scroll a{flex:none;text-decoration:none;color:#a3a8af;font-size:15px;padding:9px 11px}
+.scroll a:hover,.scroll a:focus-visible{color:#f2f2ef;box-shadow:inset 0 -3px 0 var(--orange)}
 @media(min-width:900px){header{position:sticky;top:0;z-index:5}}
 section{padding:72px 0}
 section.t{background:var(--tint)}
-h1{font-family:var(--disp);font-size:clamp(33px,5vw,52px);line-height:1.08;letter-spacing:-.04em;margin:0 0 22px;font-weight:700}
-h2{font-family:var(--disp);font-size:clamp(27px,3.4vw,38px);line-height:1.12;letter-spacing:-.035em;margin:0 0 14px;font-weight:700}
+h1{font-size:clamp(33px,5vw,52px);line-height:1.2;letter-spacing:-.02em;margin:0 0 22px;font-weight:800}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.25;letter-spacing:-.01em;margin:0 0 14px;font-weight:700}
 h3{font-size:18.5px;line-height:1.35;margin:0 0 6px;letter-spacing:-.01em}
 p{margin:0 0 14px}
 .lead{font-size:18.5px;color:var(--ink2);max-width:64ch}
@@ -57,18 +52,19 @@ p{margin:0 0 14px}
 code,pre{font-family:var(--mono)}
 code{font-size:.86em;background:var(--tint);padding:1px 5px;overflow-wrap:anywhere}
 section.t code{background:var(--bg)}
-pre{font-size:13px;line-height:1.55;background:#0b0d12;color:#e6eaf8;padding:14px 16px;margin:0;
+pre{font-size:13px;line-height:1.55;background:var(--tint);color:var(--ink);padding:14px 16px;margin:0;
 overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
-section.t pre{background:#0b0d12}
+section.t pre{background:var(--bg)}
 .paper{background:#fff;color:#14181d;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
 .paper svg{display:block;width:100%;height:auto;color:#14181d}
 .paper svg *{font-family:var(--sans)}
 .paper img,.paper video{display:block;width:100%;height:auto}
-.heroband{background:var(--cobalt);color:#fff}
-.heroband .lead{color:#dfe6ff}.heroband .who{color:#dfe6ff}
-.heroband .paper{box-shadow:none}
-.heroband .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
-.heroband .btn.main{background:#fff;color:var(--cobalt);border-color:#fff}
+.heroband{background:var(--graphite);color:#f2f2ef}
+.heroband h1:before{content:"";display:block;width:64px;height:8px;background:var(--orange);margin-bottom:28px}
+.heroband .lead{color:#c9ccd0}.heroband .who{color:#a3a8af}
+.heroband .paper{box-shadow:none;background:#fff}
+.heroband .btn{background:transparent;color:#f2f2ef;border-color:#5b6068}
+.heroband .btn.main{background:#f2f2ef;color:#16181b;border-color:#f2f2ef}
 .hero{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);gap:44px;align-items:center;padding:56px 20px 64px}
 .hero .paper{aspect-ratio:16/9}
 .hero video,.hero .paper img{width:100%;height:100%;object-fit:cover}
@@ -80,7 +76,7 @@ text-decoration:none;border:1px solid var(--rule);color:var(--ink);background:va
 .heroband .btn:focus-visible{outline-color:#fff}
 .who{margin-top:22px;font-size:15px;color:var(--ink2)}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:26px 28px;padding:44px 20px}
-.figs b{display:block;font:700 clamp(36px,4.4vw,52px)/1 var(--disp);letter-spacing:-.04em;
+.figs b{display:block;font:600 clamp(34px,4vw,48px)/1 var(--mono);letter-spacing:-.03em;
 font-variant-numeric:tabular-nums}
 .figs .key b{color:var(--accent)}
 .figs span{display:block;margin-top:10px;font-size:14.5px;color:var(--ink2);line-height:1.5}
@@ -98,18 +94,18 @@ font-variant-numeric:tabular-nums}
 button.copy{font:600 13px var(--sans);color:var(--ink2);background:var(--bg);border:1px solid var(--rule);
 min-height:32px;padding:0 10px;cursor:pointer}
 table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
-th{font-weight:700;color:var(--ink);text-align:left;border-bottom:2px solid var(--accent);padding:8px 10px;
+th{font-weight:700;color:var(--ink);text-align:left;background:var(--tint);border-bottom:1px solid var(--rule);padding:8px 10px;
 font-size:13.5px;white-space:nowrap}
 td{border-bottom:1px solid var(--rule);padding:9px 10px;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.k{display:table-cell;color:var(--ink3);white-space:nowrap}
-tr.total td{border-top:1.5px solid var(--ink);border-bottom:none;font-weight:700}
+tr.total td{background:var(--tint);border-bottom:none;font-weight:700}
 tr.sub td{border-bottom:none;color:var(--ink3);padding-top:3px;padding-bottom:3px}
 .nw{white-space:nowrap}
 .tbl{overflow-x:auto}
-.chip{display:inline-block;font-size:12.5px;font-weight:700;line-height:1.6;padding:0 7px;border:1px solid currentColor;white-space:nowrap}
-.chip.match{color:var(--ok);background:var(--ok-t)}.chip.near{color:var(--near);background:var(--near-t)}
-.chip.differs{color:var(--bad);background:var(--bad-t)}.chip.wait{color:var(--wait);background:var(--wait-t)}
+.chip{display:inline-block;font-size:12.5px;font-weight:700;line-height:1.6;padding:0 7px;border:1px solid var(--ink);border-radius:2px;white-space:nowrap}
+.chip.match{background:var(--ink);color:var(--bg)}
+.chip.differs{border-color:var(--accent);color:var(--accent)}.chip.wait{border-color:var(--rule);color:var(--ink3)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:26px 22px;margin-top:30px}
 .gal figure{margin:0;cursor:pointer}
 .gal .paper{aspect-ratio:16/9}
@@ -119,16 +115,16 @@ tr.sub td{border-bottom:none;color:var(--ink3);padding-top:3px;padding-bottom:3p
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:thin}
 .tabs button{flex:none;font:500 15px var(--sans);color:var(--ink2);background:var(--bg);border:1px solid var(--rule);
 min-height:44px;padding:0 16px;cursor:pointer}
-.tabs button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dwg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:30px;align-items:start}
 .dwg ul{padding-left:20px;margin:0}
 .dwg li{margin-bottom:8px;color:var(--ink2)}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:34px 34px;margin-top:30px}
-.notes .paper{aspect-ratio:4/3;margin-bottom:14px;background:var(--grid),#fff}
+.notes .paper{aspect-ratio:4/3;margin-bottom:14px;background:var(--paper2)}
 .notes .paper img{width:100%;height:100%;object-fit:contain;transform:scale(1.18);mix-blend-mode:multiply}
 .notes p{color:var(--ink2);font-size:15.5px;margin:0}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
-.stack span{font-size:14px;border:1px solid var(--ink);padding:3px 10px;background:var(--bg)}
+.stack span{font-size:14px;border:1px solid var(--rule);padding:3px 10px;background:var(--bg)}
 ul.plain{padding-left:20px;margin:0}
 ul.plain li{margin-bottom:8px}
 footer{padding:34px 0 46px;font-size:14px;color:var(--ink3)}
@@ -233,7 +229,7 @@ def build_web(d: Dict[str, Any]) -> str:
     counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
     figs = [
         (str(len(d["parts"])), "기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음", ""),
-        (f"&lt;&#8202;{bound}", "손계산과 CAD 커널 체적의 최대 차이 (mm³)", "key"),
+        (f"&lt;&#8202;{bound}", "손계산과 CAD 커널 체적의 최대 차이 (mm³)", ""),
         (f"{rs['match']}/{rs['n']}", "레퍼런스 자기 판정 일치 (도구 점검)", ""),
         (f"{d['cases_ok']}/{len(d['cases'])}",
          f"일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})", ""),
