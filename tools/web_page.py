@@ -112,6 +112,16 @@ tr.sub td{border-bottom:none;color:var(--ink3);padding-top:3px;padding-bottom:3p
 .chip{display:inline-block;font-size:12.5px;font-weight:700;line-height:1.6;padding:0 7px;border:1px solid var(--ink);border-radius:2px;white-space:nowrap}
 .chip.match{background:var(--ink);color:var(--bg)}
 .chip.differs{border-color:var(--accent);color:var(--accent)}.chip.wait{border-color:var(--rule);color:var(--ink3)}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 44px;margin:16px 0 8px}
+.pairs .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pairs figure{margin:0}
+.pairs .paper{aspect-ratio:4/3;background:var(--paper2);box-shadow:none}
+.pairs .paper img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.pairs figcaption{font-size:14px;color:var(--ink3);margin-top:8px}.pairs figcaption b{color:var(--ink)}
+.pairs .vd{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--rule);font-weight:700}
+.keyband{background:var(--orange);color:#16181b}.keyband .w{padding:56px 20px 60px}
+.keyband b{display:block;font:600 clamp(88px,13vw,180px)/1 var(--mono);letter-spacing:-.03em}
+.keyband p{font-size:clamp(22px,2.4vw,30px);font-weight:700;line-height:1.35;margin:18px 0 0;max-width:30ch}
+.keyband .small{color:#16181b;font-weight:500;font-size:15px;max-width:none;margin-top:14px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:26px 22px;margin-top:30px}
 .gal figure{margin:0;cursor:pointer}
 .gal .paper{aspect-ratio:16/9}
@@ -241,9 +251,7 @@ def build_web(d: Dict[str, Any]) -> str:
         (f"{rs['match']}/{rs['n']}", "레퍼런스 자기 판정 일치", "판정 도구 점검", ""),
         (f"{d['cases_ok']}/{len(d['cases'])}", "일부러 틀린 부품을 의도대로 판정",
          f"일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']}", ""),
-    ] + ([(f"{d['live']['match']}/{d['live']['n']}", "실제 Claude가 설명만 보고 만든 부품의 사양 일치",
-           f"첫 시도 {d['live']['first_try']}/{d['live']['n']} · 총 ${d['live']['cost']:.2f}", "key")]
-         if d["live"] else []) + [
+    ] + [
         (str(t["passed"]) if t and not t["failed"] else "-", "자동 테스트 통과",
          t["date"] if t else "", "m"),
     ]
@@ -252,6 +260,10 @@ def build_web(d: Dict[str, Any]) -> str:
         f'{f"<i class={chr(34)}{c}{chr(34)}>{esc(x)}</i>" if x else ""}</span></div>'
         for n, s, x, c in figs)
 
+    lv = d["live"]
+    keyband = (f'<div class="keyband"><div class="w"><b>{lv["match"]}/{lv["n"]}</b><p>글로만 설명한 기준 부품 {lv["n"]}종 — '
+               f'AI가 만든 형상이 모두 사양과 일치했습니다</p><p class="small">{esc(lv["label"])} · {lv["date"]} · 1회 실행 · '
+               f'첫 시도 성공 {lv["first_try"]}/{lv["n"]} · 총 ${lv["cost"]:.2f}</p></div></div>') if lv else ""
     status = B.live_status(d)
 
     gallery = "".join(
@@ -306,7 +318,7 @@ def build_web(d: Dict[str, Any]) -> str:
 <div class="paper"><video id="hero-v" muted loop playsinline preload="auto" poster="{poster('flange')}"
 aria-label="4공 플랜지 회전 영상"><source src="media/parts/flange.mp4" type="video/mp4"></video></div></div></div>
 
-<div class="t" style="background:var(--tint)"><div class="w figs">{figs_html}</div></div>
+{keyband}<div class="t" style="background:var(--tint)"><div class="w figs">{figs_html}</div></div>
 
 <section id="how"><div class="w">
 <h2>실패를 근거로 스스로 고치는 루프</h2>
@@ -340,7 +352,19 @@ CAD 커널(BRep) 체적과 {bound} mm³ 미만으로, 즉 부동소수점 오차
 <div><figure style="margin:0"><div class="paper flow pap" style="padding:10px">{B.pappus_svg()}</div>
 <figcaption class="small" style="margin-top:10px">Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이. 모따기·필렛 링 하나가 식 한 줄입니다.</figcaption></figure>
 <h3 style="margin-top:22px">예: 4공 플랜지의 항별 계산</h3><div class="tbl">{B.terms_table(fl)}</div></div></div>
-<h3 style="margin-top:46px">일부러 틀린 부품으로 판정기 점검</h3>
+<h3 style="margin-top:46px">같아 보여도 틀리면 불일치, 달라 보여도 같으면 일치</h3>
+<div class="pairs">
+<div><div class="two"><figure><div class="paper"><img src="media/pairs/l_bracket_ref.png" alt="기준 L 브래킷" loading="lazy"></div>
+<figcaption><b>기준</b> L 브래킷</figcaption></figure>
+<figure><div class="paper"><img src="media/pairs/l_bracket_moved.png" alt="돌리고 옮긴 L 브래킷" loading="lazy"></div>
+<figcaption><b>시험</b> 다른 위치·방향으로 모델링</figcaption></figure></div>
+<p class="vd"><span class="chip match">일치</span> 위치·축 방향과 무관한 지문이 같음</p></div>
+<div><div class="two"><figure><div class="paper"><img src="media/pairs/flange_ref.png" alt="기준 4공 플랜지" loading="lazy"></div>
+<figcaption><b>기준</b> 볼트 구멍 PCD 90</figcaption></figure>
+<figure><div class="paper"><img src="media/pairs/flange_pcd92.png" alt="볼트 구멍 PCD 92 플랜지" loading="lazy"></div>
+<figcaption><b>시험</b> PCD 92 (2 mm 차이)</figcaption></figure></div>
+<p class="vd"><span class="chip differs">불일치</span> 구멍 위치가 다름 — 눈으로는 구분하기 어려운 차이</p></div></div>
+<h3 style="margin-top:40px">일부러 틀린 부품으로 판정기 점검</h3>
 <p>레퍼런스 스크립트의 한 줄을 바꿔 ‘모델이 낼 법한 실수’를 만들고 채점한 실제 결과입니다. 비교는 체적·표면적·주관성모멘트·외형,
 구멍의 지름과 배치, 필렛·원통 반지름, 면 구성으로 하며, 모두 위치와 축 방향에 무관합니다.</p>
 <div class="tbl">{grader}</div>

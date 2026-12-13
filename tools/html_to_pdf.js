@@ -24,7 +24,7 @@ const fs = require("fs");
     const pad = parseFloat(getComputedStyle(el).paddingBottom);
     let worst = 0, who = "";
     el.querySelectorAll("*").forEach((c) => {
-      if (c.closest(".run-foot, .bare, svg") || getComputedStyle(c).position === "absolute") return;
+      if (c.closest(".run-foot, .foot, .bare, svg") || getComputedStyle(c).position === "absolute") return;
       const d = c.getBoundingClientRect().bottom - (bottom - pad);
       if (d > worst) {
         worst = d;

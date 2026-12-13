@@ -29,7 +29,7 @@ pip install -r requirements.txt && python agent.py --demo flange
 
 **Documents** (Korean, generated from this repo by `tools/build_docs.py`):
 [manual + part catalog (PDF, 24 pages)](docs/manual_catalog.pdf) ·
-[design portfolio (PDF, 9 pages)](docs/portfolio.pdf) ·
+[design portfolio (PDF, 18 slides, 16:9)](docs/portfolio.pdf) ·
 web version: [`docs/index.html`](docs/index.html) (serve `docs/` with GitHub Pages to view it)
 
 ---
@@ -187,7 +187,7 @@ bench.py              10-part benchmark → bench/<provider>-<model>-<effort>/re
 tools/drawing.py      STEP or script → third-angle drawing (SVG/PNG): hidden lines, hole table
 tools/export_mesh.py, tools/render3d/   renders and turntable videos (three.js, headless Chromium)
 tools/capture_ui.js   screenshots and a screen recording of the web app
-tools/build_docs.py   the Korean manual + catalog, the portfolio (PDF) and docs/index.html
+tools/build_docs.py   the Korean manual + catalog, the portfolio deck (PDF) and docs/index.html
 tests/                pytest: parts, grader, drawings, guard bypasses, agent loop vs. fake APIs
 ```
 

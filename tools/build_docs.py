@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/build_docs.py — the Korean manual + part catalog (A4 portrait), the design portfolio
-(A4 landscape) and a web version of the portfolio, built from the repository itself.
+(16:9 deck) and a web version of the portfolio, built from the repository itself.
 
 Every number in them comes from code in this repo, at build time:
 
@@ -1153,75 +1153,8 @@ def build_catalog(d: Dict[str, Any]) -> str:
 
 
 # ======================================================================================
-# portfolio (A4 landscape)
+# portfolio (16:9 deck, tools/portfolio_deck.py)
 # ======================================================================================
-PORTFOLIO_CSS = r"""
-body{font-size:10pt}
-.landscape h1{font-size:23pt;margin-bottom:3mm}
-.landscape .lead{font-size:11.2pt}
-.pcover{padding:0;background:var(--graphite);color:var(--on-dark)}
-.pcover .l{position:absolute;left:22mm;top:30mm;width:104mm;z-index:2}
-.pcover .l:before{content:"";display:block;width:20mm;height:2.4mm;background:var(--orange);margin-bottom:7mm}
-.pcover .kicker{font-size:10pt;color:var(--on-dark-m);font-weight:600;margin-bottom:4mm}
-.pcover h1{font-size:31pt;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin:0 0 7mm}
-.pcover .lead{font-size:11pt;color:var(--on-dark)}
-.pcover .r{position:absolute;left:148.5mm;right:8mm;top:8mm;height:142mm;background:var(--paper2)}
-.pcover .r img{width:100%;height:100%;object-fit:contain;transform:scale(.92);mix-blend-mode:multiply}
-.pcover .cap{position:absolute;right:14mm;top:143mm;font-size:7.6pt;color:var(--ink3);text-align:right;z-index:2}
-.pcover .who{position:absolute;left:22mm;bottom:13mm;font-size:10pt;line-height:1.7;color:var(--on-dark-m);z-index:2}
-.pcover .who b{color:var(--on-dark)}
-.pcover .who b{font-size:14pt}
-.pcover .tblock{width:104mm;background:var(--graphite);color:var(--on-dark)}
-.pcover .tblock td{border-color:#4a4e55}.pcover .tblock .k{color:var(--on-dark-m)}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 7mm;margin-top:1mm}
-.nums .n{font:600 24pt/1.05 var(--mono);letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
-.nums>div:last-child .n{color:var(--orange-ink)}
-.nums .t{font-size:8.4pt;color:var(--ink2);margin-top:1mm;line-height:1.45}
-.nums .t .d{display:block;font-size:7.6pt;color:var(--ink3);margin-top:.5mm}
-.nums .t .d.m{font:500 7.2pt var(--mono);letter-spacing:.02em}
-.pgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:12mm}
-.strip{display:grid;grid-template-columns:1.2fr 5mm 1.05fr 5mm 1fr 5mm 1.15fr;align-items:start;gap:2mm;
-margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
-.strip .ar{text-align:center;color:var(--ink3);font-size:12pt;line-height:1;padding-top:24.5mm}
-.strip h3{margin:0 0 1.6mm;font-size:8.4pt;height:4.4mm;white-space:nowrap}
-.strip .box{height:42mm;overflow:hidden}
-.strip .prompt{font-size:7pt;line-height:1.5;background:var(--paper2);padding:2.4mm 2.6mm;margin:0;color:var(--ink2)}
-.strip pre{font-size:6.6pt;margin:0;padding:2.4mm 2.6mm;line-height:1.5}
-.strip .rnd{height:42mm}
-.strip .dwgbox{background:#fff;border:.4pt solid var(--rule);display:flex;align-items:center;justify-content:center}
-.strip .dwgs{display:block;max-width:100%;max-height:100%}
-.gal{display:grid;grid-template-columns:repeat(5,1fr);gap:5mm 6mm}
-.gal figure{margin:0}
-.gal .rnd{height:48mm}
-.gal figcaption{margin-top:.8mm;font-size:7.8pt;line-height:1.45}
-.gal figcaption b{color:var(--ink);font-size:8.6pt}
-.dwgpage{display:grid;grid-template-columns:1fr 62mm;gap:8mm;align-items:start}
-.dwgpage .main{display:block;width:100%;border:.4pt solid var(--rule)}
-.dwgpage .thumb{display:block;width:100%;border:.4pt solid var(--rule);margin-bottom:1mm}
-.dwgpage ul{font-size:8.4pt;padding-left:4mm}
-.notes6{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm 9mm}
-.notes6 .rnd{height:36mm;margin-bottom:2mm}
-.notes6 h3{margin:0 0 1mm;font-size:10pt}
-.notes6 p{font-size:8.6pt;line-height:1.55;margin:0}
-.arch{display:grid;grid-template-columns:.82fr 1.75fr;gap:9mm;margin-top:1mm}
-.arch .dec h3{margin:0 0 .8mm}
-.arch .dec p{font-size:8.2pt;line-height:1.5;margin:0 0 2.6mm;color:var(--ink2)}
-.arch .fail{display:grid;grid-template-columns:.62fr 1fr;gap:3mm}
-.arch .fail>div{display:flex;flex-direction:column}.arch .fail pre{flex:1}
-.arch pre{font-size:6.5pt;line-height:1.45;margin:0;padding:2mm 2.6mm}
-.arch .fail .k{font-size:7.2pt;color:var(--ink3);margin-bottom:.8mm}
-.fp li{margin-bottom:.9mm}
-.pap{margin-top:4mm;border-top:.4pt solid var(--rule);padding-top:3.5mm;align-items:start}
-.pap figure{margin:0}.pap svg{max-height:50mm;width:auto;max-width:100%}
-.eqs td:nth-child(2){white-space:nowrap}
-.eqs td:last-child{color:var(--ink3);white-space:nowrap;text-align:right}
-.cols3{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:9mm;font-size:9pt}
-.cols3 ul.small{font-size:inherit;color:inherit}
-.cols3 .note p{font-size:8.2pt;line-height:1.55}
-.stack{display:flex;flex-wrap:wrap;gap:1.6mm;margin-bottom:2mm}
-.stack span{font-size:8.2pt;border:.3mm solid var(--rule);padding:.4mm 1.8mm}
-"""
-
 DESIGN_NOTES = [
     ("motor_mount", "관통 구멍은 규격에서", "M3·M4 체결 구멍을 ISO 273 중급(Ø3.4·Ø4.5)으로 잡았습니다. 탭 드릴 지름(M3 → Ø2.5)과 "
      "혼동하면 판정기가 ‘구멍 지름·개수가 다름’으로 잡습니다."),
@@ -1246,163 +1179,13 @@ def flange_code_excerpt() -> str:
 
 
 def build_portfolio(d: Dict[str, Any]) -> str:
-    prof, rs = d["profile"], d["ref_summary"]
-    doc = Doc("CAD Agent · 설계 자동화 포트폴리오", d["rev"], landscape=True)
-    bound = pow10_above(d["max_dv"])
+    """The design portfolio: a 16:9 deck on the 기계공학 프로젝트 design system."""
+    import portfolio_deck
 
     def ph(v: str) -> str:
         return re.sub(r"\[[^\]]+\]", lambda m: f'<span class="ph">{m.group(0)}</span>', esc(v))
 
-    flange = BY_KEY["flange"]
-    doc.add(f"""{sheet(297, 210)}
-<div class="l"><div class="kicker">기계설계 × 설계 자동화 프로젝트</div>
-<h1>문장으로 설계하고,<br>계산으로 확인하는<br>CAD 에이전트</h1>
-<p class="lead">자연어나 손스케치를 CadQuery 코드로 바꿔 STEP·STL을 만들고, 만든 형상을 직접 실행해 검사하며,
-손계산으로 검증한 기준 부품 10종과 비교해 채점합니다.</p></div>
-<div class="r">{img("media/parts/flange.png", "4공 플랜지")}</div>
-<div class="cap">{flange.name_ko} · {esc(short_material(flange))} · {flange.mass_g:,.0f} g · 렌더링: 저장소 코드</div>
-<div class="who"><b>{ph(prof['name'])}</b><br>{ph(prof['role'])}<br>{ph(prof['school'])}<br>
-{ph(prof['email'])} · {ph(prof['phone'])}<br>{esc(d['repo'].replace('https://', ''))}</div>
-<table class="tblock"><tr><td colspan="3"><span class="k">문서</span><span class="big">설계 자동화 포트폴리오 — CAD Agent</span></td></tr>
-<tr><td><span class="k">작성일</span>{d['date']}</td><td><span class="k">버전</span>rev {d['rev']}</td><td><span class="k">쪽수</span>{{{{PAGES}}}}</td></tr></table>
-""", bare=True, cls="pcover")
-
-    t = d["tests"]
-    n_tests = f"{t['passed']}" if t and not t["failed"] else "-"
-    counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
-    status = live_status(d)
-    lv = d["live"]
-    last_tile = (f'<div><div class="n">{lv["match"]}/{lv["n"]}</div><div class="t">실제 Claude가 만든 부품의 사양 일치'
-                 f'<span class="d">첫 시도 {lv["first_try"]}/{lv["n"]} · 총 ${lv["cost"]:.2f} · Opus 5.5</span></div></div>' if lv else
-                 '<div><div class="n">2</div><div class="t">AI 공급자 (Claude · Grok), 같은 루프</div></div>')
-    doc.add(f"""<h1>한눈에 보기</h1>
-<div class="pgrid"><div>
-<h2 style="margin-top:0">문제</h2><p>브래킷, 플랜지, 마운트처럼 반복되는 부품도 CAD에서는 매번 같은 치수를 다시 입력해야 합니다.
-LLM에게 CAD 코드를 쓰게 하면 빠르지만, 그럴듯한 코드도 구멍 위치나 모따기 같은 세부가 틀리기 쉽고, 그걸 사람이 일일이 확인해야 합니다.</p>
-<h2>접근</h2><p>모델이 결과를 주장하는 대신 <b>코드를 실제로 실행해 형상을 검사</b>하고, 실패하면 오류 근거를 돌려줘 스스로 고치게 했습니다.
-‘빌드된다’와 ‘맞는 부품이다’를 구분하려고 <b>손계산으로 검증한 기준 부품</b>과 위치·축 방향에 무관한 지문으로 비교하는 판정기를 만들었습니다.</p>
-<div class="note"><p><b>{'실측 결과' if lv else '정직한 현황'}.</b> {status}</p></div>
-</div><div>
-<div class="nums">
-<div><div class="n">10</div><div class="t">기준 부품<span class="d">프롬프트·레퍼런스 코드·손계산이 서로 맞음</span></div></div>
-<div><div class="n">&lt;&#8202;{bound}</div><div class="t">손계산과 CAD 체적의 최대 차이<span class="d">단위 mm³, 10종 전체</span></div></div>
-<div><div class="n">{rs['match']}/{rs['n']}</div><div class="t">레퍼런스 자기 판정 일치<span class="d">판정 도구 점검</span></div></div>
-<div><div class="n">{d['cases_ok']}/{len(d['cases'])}</div><div class="t">일부러 틀린 부품을 의도대로 판정<span class="d">일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']}</span></div></div>
-<div><div class="n">{n_tests}</div><div class="t">자동 테스트 통과{('<span class="d m">' + t['date'] + '</span>') if t else ''}</div></div>
-{last_tile}</div>
-<h2>내 역할</h2><p>{ph(prof['my_part'])}</p>
-</div></div>
-<div class="strip">
-<div><h3>① 입력: 부품 설명</h3><p class="prompt box">{esc(flange.prompt)}</p></div><div class="ar">→</div>
-<div><h3>② CadQuery 스크립트 (발췌)</h3><pre class="box">{esc(flange_code_excerpt())}</pre></div><div class="ar">→</div>
-<div><h3>③ 형상 (STEP)</h3>{render("flange", "플랜지", 1.15)}</div><div class="ar">→</div>
-<div><h3>④ 도면 (자동 생성)</h3><div class="box dwgbox">{drawing("flange", "플랜지 도면", "dwgs", prefer="png")}</div></div></div>
-<p class="small" style="margin-top:2mm">예: 4공 플랜지. 스크립트는 벤치마크 채점용으로 손으로 쓴 레퍼런스입니다. 모델이 쓴 스크립트도 같은 경로로 실행·검사·채점됩니다.</p>
-""", section="개요")
-
-    fd = d["fail_demo"]
-    doc.add(f"""<h1>구조와 설계 결정</h1>
-<figure style="margin:0 0 3mm"><div style="width:90%;margin:0 auto">{flow_svg()}</div><figcaption>에이전트 루프(위)와 벤치마크 채점(아래). 주황색 경로가 핵심: 실패는 근거와 함께 모델에게 돌아갑니다.</figcaption></figure>
-<div class="arch"><div class="dec">
-<h3>코드로 만드는 CAD</h3><p>메쉬가 아니라 CadQuery 스크립트를 생성합니다. 치수가 변수로 남아 수정·재사용이 쉽고, STEP(B-rep)으로 상용 CAD에서 이어 작업합니다.</p>
-<h3>실행해서 확인</h3><p>스크립트는 별도 프로세스에서 실행됩니다. 커널 예외, 솔리드 2개, 무효 BRep은 모두 실패로 처리해 모델에게 돌려줍니다.</p>
-<h3>오류별 힌트</h3><p>오류 유형마다 원인과 고치는 방법을 정리해 실패한 줄과 함께 보냅니다. 같은 실수를 반복하지 않게 합니다.</p>
-<h3>공급자 독립</h3><p>Grok(OpenAI 호환)과 Claude(Messages API)를 같은 루프로 씁니다. 형식 차이는 어댑터 하나가 맡고, 가짜 API 서버로 테스트합니다.</p></div>
-<div><h3 style="margin-top:0">실패하면 모델이 돌려받는 것 (실제 출력)</h3>
-<div class="fail"><div><div class="k">모델이 쓴 코드 (예)</div><pre>{esc(fd['code'].strip())}</pre></div>
-<div><div class="k">실행기가 돌려보내는 결과</div><pre>{esc(failure_json(fd['payload']))}</pre></div></div>
-<p class="small" style="margin-top:1.6mm">모서리 반지름 16이 판 폭 30의 절반보다 커서 커널이 필렛을 만들지 못한 경우입니다. 실행기는 오류 유형, 실패한 줄, 오류별 힌트,
-traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, 모델은 그 줄을 고쳐 다시 실행합니다. 이 문서를 만들 때 실제 실행기로 돌린 결과입니다.</p></div></div>
-""", section="구조")
-
-    fl = next(x for x in d["parts"] if x["p"].key == "flange")
-    doc.add(f"""<h1>검증 ① 손계산 = CAD</h1>
-<p class="lead">기준 부품이 틀리면 채점도 틀립니다. 그래서 레퍼런스마다 CAD 커널과 독립적인 손계산을 붙였습니다.
-모따기·필렛 링은 Pappus 정리로, 키홈과 귀(ear)는 원의 띠 적분으로 계산합니다. 10종 모두 부동소수점 오차 수준에서 일치합니다.</p>
-<div class="pgrid"><div><h3 style="margin-top:0">10종 전체: 손계산과 CAD 커널</h3>{verification_table(d)}</div>
-<div><h3 style="margin-top:0">예: 4공 플랜지의 항별 계산</h3>{terms_table(fl)}
-<p class="small">허브 뿌리의 모따기는 오목한 구석을 채우므로 체적이 늘어납니다(+). 항 하나가 빠지거나 부호가 틀리면 테스트(허용 0.02 mm³)가 실패합니다.</p></div></div>
-<div class="pgrid pap"><figure>{pappus_svg()}<figcaption>Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이.</figcaption></figure>
-<div><h3 style="margin-top:0">곡면 세부는 식 네 개로 닫힙니다</h3><table class="eqs"><tbody>
-<tr><td>바깥 모서리 모따기 c</td><td>2π (r − c/3) · ½c²</td><td>제거</td></tr>
-<tr><td>구멍 입구 모따기 c</td><td>2π (r + c/3) · ½c²</td><td>제거</td></tr>
-<tr><td>축 뿌리 필렛 f</td><td>2π (r + 0.2234 f) · (1 − π/4) f²</td><td>추가</td></tr>
-<tr><td>키홈 · 귀 (원 조각)</td><td>∫ √(r² − t²) dt (닫힌 식)</td><td>제거·추가</td></tr></tbody></table>
-<p class="small">필렛 단면의 도심은 각 벽에서 f (10 − 3π) / (12 − 3π) ≈ 0.2234 f 떨어져 있습니다. 식은 <code>parts.py</code>에 그대로 있고,
-테스트가 10종 모두 CAD 커널 체적과 맞춰 봅니다.</p></div></div>
-""", section="검증")
-
-    doc.add(f"""<h1>검증 ② 빌드되는 것 ≠ 맞는 것</h1>
-<p class="lead">판정기는 체적·표면적·주관성모멘트·외형, 구멍의 지름과 배치, 필렛·원통 반지름, 면 구성을 비교합니다. 모두 위치와 축 방향에
-무관해서, 모델이 부품을 다른 축으로 세워 만들어도 같은 부품이면 일치로 봅니다. 아래는 레퍼런스를 일부러 바꿔 채점한 실제 결과입니다.</p>
-{grader_table(d)}
-<p class="small">‘근접’은 사람이 확인할 대상입니다. 예를 들어 베어링 시트 깊이 1 mm 오류는 외형과 구멍 배치가 같아 근접으로 남습니다 — 판정기의 한계를 그대로 표시합니다.</p>
-<div class="pgrid" style="margin-top:4mm"><div><h2 style="margin-top:0">판정 기준</h2>{criteria_table()}</div>
-<div><h2 style="margin-top:0">지문(fingerprint)에 들어가는 것</h2><ul class="fp">
-<li>체적과 표면적: BRep 정밀값</li>
-<li>바운딩 박스 외형: 크기순으로 정렬해 비교 (다른 축으로 세워도 같음)</li>
-<li>도심에 대한 주관성모멘트: 정렬해 비교</li>
-<li>구멍: 270° 이상 감싼 안쪽 원통을 축별로 묶어 {{지름: 개수}}, 배치는 각 구멍 축과 도심의 거리</li>
-<li>특징 치수: 모든 원통 반지름, 필렛(토러스) 반지름, 원뿔 각</li>
-<li>면 구성: 같은 곡면 위의 면을 합친 뒤 종류별 개수, 그리고 솔리드 개수</li></ul></div></div>
-""", section="검증")
-
-    gal = "".join(
-        f"<figure>{render(x['p'].key, x['p'].name_ko, 1.22)}<figcaption><b>{x['p'].name_ko}</b><br>"
-        f"{esc(short_material(x['p']))} · {x['p'].mass_g:,.0f} g<br>{esc(x['p'].process)}</figcaption></figure>"
-        for x in d["parts"])
-    doc.add(f"""<h1>기준 부품 10종</h1>
-<p class="lead" style="margin-bottom:5mm">판금, 선반, 밀링, 사출 성형, 주조 부품을 고루 넣어 홈, 키홈, 카운터보어, 접시 구멍, 얇은 셸, 보스 같은 특징을 다룹니다.
-각 부품의 회전 영상은 <code>docs/media/parts/*.mp4</code>에 있습니다.</p>
-<div class="gal">{gal}</div>""", section="부품")
-
-    doc.add(f"""<h1>자동 생성 3각법 도면</h1>
-<div class="dwgpage"><div>{drawing('bearing_block', '608 베어링 블록 도면', 'main')}</div>
-<div><p class="lead" style="font-size:10pt;margin-bottom:3mm">같은 BRep에서 은선 제거 투영으로 만든 3각법 도면입니다.</p>
-<ul><li>정면·평면·우측면도 + 등각도, 숨은선은 파선</li>
-<li>구멍을 찾아 구멍표로: 관통, 깊이 ↧, 카운터보어 ⌴, 접시 ⌵, PCD</li>
-<li>예: 베어링 시트 <b>Ø16 THRU ⌴Ø22 ↧7</b> — 깊이는 입구 모따기를 포함해 표면부터</li>
-<li>재질·척도·일반 공차(KS B ISO 2768-m)·주기·표제란</li>
-<li>한계: 구멍 위치 치수, 모따기·나사 지시, 기하 공차는 없음</li></ul>
-{drawing('motor_mount', 'NEMA 17 모터 마운트 도면', 'thumb', prefer='png')}
-{drawing('hinge_leaf', '힌지 리프 도면', 'thumb', prefer='png')}
-<p class="small">모터 마운트(사각 배치 구멍과 PCD 구분), 힌지 리프(접시 구멍)</p></div></div>
-""", section="도면")
-
-    notes = "".join(
-        f"<div>{render(k, BY_KEY[k].name_ko, 1.2)}<h3>{esc(t)}</h3><p>{esc(s)}</p></div>"
-        for k, t, s in DESIGN_NOTES)
-    doc.add(f"""<h1>설계 판단 메모</h1>
-<p class="lead">치수는 임의로 정하지 않았습니다. 체결, 끼워맞춤, 가공, 성형을 고려한 근거를 부품마다 남겼습니다.</p>
-<div class="notes6">{notes}</div>""", section="설계 판단")
-
-    doc.add(f"""<h1>결과, 한계, 배운 것</h1>
-<div class="cols3"><div><h2 style="margin-top:0">벤치마크</h2>{run_summary_compact(d)}{repair_case_html(d, "note small")}
-<h2>테스트와 재현성</h2><p>{tests_text(d)}. GitHub Actions가 push마다 같은 테스트를 돌립니다. 이 포트폴리오의 그림·표·수치는
-<code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
-<h2>자료</h2><ul class="small"><li>저장소: {esc(d['repo'])}</li>
-<li>설명서·부품 카탈로그: <code>docs/manual_catalog.pdf</code></li>
-<li>회전 영상·웹 버전: <code>docs/media/parts/*.mp4</code>, <code>docs/index.html</code></li></ul></div>
-<div><h2 style="margin-top:0">한계</h2><ul>
-<li>공차·표면 거칠기·기하 공차(GD&amp;T)는 모델에 없습니다. 도면에는 일반 공차만 있습니다.</li>
-<li>판정기의 ‘근접’은 깊이·모따기 같은 세부 오류를 사람에게 넘깁니다.</li>
-<li>강도·강성 해석(FEA)은 하지 않았습니다. 질량은 체적 × 밀도입니다.</li>
-<li>스케치 입력은 기능만 있고, 정량 평가는 아직 없습니다.</li>
-<li>모델이 쓴 코드는 정적 검사와 프로세스 제한 안에서 돌지만 컨테이너 격리는 아닙니다.</li></ul>
-<h2>다음 단계</h2><ul><li>{'모델·effort별 비교(Sonnet·Haiku, low·medium)와 반복 실행으로 편차 측정' if lv else '실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석'}</li>
-<li>도면에 끼워맞춤 공차(예: Ø22 H7)와 기하 공차 표기</li>
-<li>L 브래킷·모터 마운트의 하중 조건 FEA로 두께 결정 근거 보강</li></ul></div>
-<div><h2 style="margin-top:0">기술 스택</h2>
-<div class="stack"><span>Python 3.13</span><span>CadQuery 2.8 / OpenCASCADE 7.9</span><span>trimesh</span>
-<span>Claude API (도구 사용, 프롬프트 캐시)</span><span>Grok API (OpenAI 호환)</span><span>Streamlit · Plotly</span>
-<span>three.js</span><span>Playwright</span><span>pytest · GitHub Actions</span></div>
-<h2>배운 것</h2><ul>
-<li>형상 검증은 ‘체적이 같다’로 끝나지 않습니다. 구멍 배치·특징 치수를 함께 봐야 같은 체적의 다른 부품을 가려냅니다.</li>
-<li>손계산은 CAD의 검증 수단입니다. Pappus 정리 하나로 모따기·필렛 링 체적을 닫힌 식으로 확인했습니다.</li>
-<li>규격(관통 구멍, 키홈, 베어링)을 프롬프트와 판정 기준에 넣으면 사람과 모델이 같은 기준으로 일합니다.</li></ul>
-<h2>작업 방식과 AI 활용</h2><p>{ph(prof['ai_note'])}</p></div></div>
-""", section="결과")
-    return doc.render(PORTFOLIO_CSS)
+    return portfolio_deck.build(d, img, ph, short_material, BY_KEY, pow10_above, DESIGN_NOTES)
 
 
 # ======================================================================================

@@ -98,6 +98,16 @@ tr.sub td{border-bottom:none;color:var(--ink3);padding-top:3px;padding-bottom:3p
 .chip{display:inline-block;font-size:12.5px;font-weight:700;line-height:1.6;padding:0 7px;border:1px solid var(--ink);border-radius:2px;white-space:nowrap}
 .chip.match{background:var(--ink);color:var(--bg)}
 .chip.differs{border-color:var(--accent);color:var(--accent)}.chip.wait{border-color:var(--rule);color:var(--ink3)}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 44px;margin:16px 0 8px}
+.pairs .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pairs figure{margin:0}
+.pairs .paper{aspect-ratio:4/3;background:var(--paper2);box-shadow:none}
+.pairs .paper img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.pairs figcaption{font-size:14px;color:var(--ink3);margin-top:8px}.pairs figcaption b{color:var(--ink)}
+.pairs .vd{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--rule);font-weight:700}
+.keyband{background:var(--orange);color:#16181b}.keyband .w{padding:56px 20px 60px}
+.keyband b{display:block;font:600 clamp(88px,13vw,180px)/1 var(--mono);letter-spacing:-.03em}
+.keyband p{font-size:clamp(22px,2.4vw,30px);font-weight:700;line-height:1.35;margin:18px 0 0;max-width:30ch}
+.keyband .small{color:#16181b;font-weight:500;font-size:15px;max-width:none;margin-top:14px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:26px 22px;margin-top:30px}
 .gal figure{margin:0;cursor:pointer}
 .gal .paper{aspect-ratio:16/9}
@@ -147,7 +157,7 @@ white-space:normal}.st td:empty{display:none}}
 <div class="paper"><video id="hero-v" muted loop playsinline preload="auto" poster="media/parts/flange-poster.jpg"
 aria-label="4공 플랜지 회전 영상"><source src="media/parts/flange.mp4" type="video/mp4"></video></div></div></div>
 
-<div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품<i class="">프롬프트·레퍼런스 코드·손계산이 서로 맞음</i></span></div><div class=""><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 체적의 최대 차이<i class="">단위 mm³, 10종 전체</i></span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치<i class="">판정 도구 점검</i></span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정<i class="">일치 2 · 근접 3 · 불일치 4</i></span></div><div class="key"><b>10/10</b><span>실제 Claude가 설명만 보고 만든 부품의 사양 일치<i class="key">첫 시도 9/10 · 총 $0.41</i></span></div><div class=""><b>121</b><span>자동 테스트 통과<i class="m">2026-12-13</i></span></div></div></div>
+<div class="keyband"><div class="w"><b>10/10</b><p>글로만 설명한 기준 부품 10종 — AI가 만든 형상이 모두 사양과 일치했습니다</p><p class="small">Claude claude-opus-5-5 · high · 2026-12-13 · 1회 실행 · 첫 시도 성공 9/10 · 총 $0.41</p></div></div><div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품<i class="">프롬프트·레퍼런스 코드·손계산이 서로 맞음</i></span></div><div class=""><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 체적의 최대 차이<i class="">단위 mm³, 10종 전체</i></span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치<i class="">판정 도구 점검</i></span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정<i class="">일치 2 · 근접 3 · 불일치 4</i></span></div><div class=""><b>121</b><span>자동 테스트 통과<i class="m">2026-12-13</i></span></div></div></div>
 
 <section id="how"><div class="w">
 <h2>실패를 근거로 스스로 고치는 루프</h2>
@@ -288,7 +298,19 @@ orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marke
 </g></svg></div>
 <figcaption class="small" style="margin-top:10px">Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이. 모따기·필렛 링 하나가 식 한 줄입니다.</figcaption></figure>
 <h3 style="margin-top:22px">예: 4공 플랜지의 항별 계산</h3><div class="tbl"><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>판 Ø120 × 12 + 허브 Ø70 × 8</td><td class='num'>166,504.41</td></tr><tr><td>보어 Ø40 × 20</td><td class='num'>−25,132.74</td></tr><tr><td>볼트 구멍 4 × Ø14 × 12</td><td class='num'>−7,389.03</td></tr><tr><td>C0.8 바깥 모서리 (R60 × 2, R35)</td><td class='num'>−310.04</td></tr><tr><td>C0.8 구멍 입구 (R20 × 2, R7 × 8)</td><td class='num'>−198.38</td></tr><tr><td>C0.8 허브 뿌리 (R35, 살 추가)</td><td class='num'>70.91</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>|차이|</td><td class='num'>7.8 × 10⁻⁹</td></tr></tbody></table></div></div></div>
-<h3 style="margin-top:46px">일부러 틀린 부품으로 판정기 점검</h3>
+<h3 style="margin-top:46px">같아 보여도 틀리면 불일치, 달라 보여도 같으면 일치</h3>
+<div class="pairs">
+<div><div class="two"><figure><div class="paper"><img src="media/pairs/l_bracket_ref.png" alt="기준 L 브래킷" loading="lazy"></div>
+<figcaption><b>기준</b> L 브래킷</figcaption></figure>
+<figure><div class="paper"><img src="media/pairs/l_bracket_moved.png" alt="돌리고 옮긴 L 브래킷" loading="lazy"></div>
+<figcaption><b>시험</b> 다른 위치·방향으로 모델링</figcaption></figure></div>
+<p class="vd"><span class="chip match">일치</span> 위치·축 방향과 무관한 지문이 같음</p></div>
+<div><div class="two"><figure><div class="paper"><img src="media/pairs/flange_ref.png" alt="기준 4공 플랜지" loading="lazy"></div>
+<figcaption><b>기준</b> 볼트 구멍 PCD 90</figcaption></figure>
+<figure><div class="paper"><img src="media/pairs/flange_pcd92.png" alt="볼트 구멍 PCD 92 플랜지" loading="lazy"></div>
+<figcaption><b>시험</b> PCD 92 (2 mm 차이)</figcaption></figure></div>
+<p class="vd"><span class="chip differs">불일치</span> 구멍 위치가 다름 — 눈으로는 구분하기 어려운 차이</p></div></div>
+<h3 style="margin-top:40px">일부러 틀린 부품으로 판정기 점검</h3>
 <p>레퍼런스 스크립트의 한 줄을 바꿔 ‘모델이 낼 법한 실수’를 만들고 채점한 실제 결과입니다. 비교는 체적·표면적·주관성모멘트·외형,
 구멍의 지름과 배치, 필렛·원통 반지름, 면 구성으로 하며, 모두 위치와 축 방향에 무관합니다.</p>
 <div class="tbl"><table class="st"><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th><th>판정 근거</th></tr></thead><tbody><tr><td class='nw'>L 브래킷</td><td>같은 브래킷을 다른 위치·방향으로 모델링</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 배치를 45° 돌려 모델링 (같은 부품)</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>L 브래킷</td><td>다리 윗면 C1 모따기 누락</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>면 구성이 다름, 체적 +0.14 %</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>수직 모서리 R2 대신 R3</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>필렛·원통 반지름이 다름, 체적 −0.07 %</td></tr><tr><td class='nw'>608 베어링 블록</td><td>베어링 시트 깊이 7 mm 대신 8 mm</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>체적 −0.61 %</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 PCD 90 대신 92</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 위치가 다름</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>고정 구멍 Ø4.5 대신 Ø3.4</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.42 %</td></tr><tr><td class='nw'>파이프 클램프 (반쪽)</td><td>볼트 구멍 Ø6.6 대신 Ø5 (탭 드릴 지름과 혼동)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.53 %</td></tr><tr><td class='nw'>L 브래킷</td><td>떨어진 덩어리가 하나 더 생김 (솔리드 2개)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>솔리드가 1개가 아님, 체적 +0.33 %</td></tr></tbody></table></div>
@@ -365,7 +387,7 @@ body = body.edges(cq.selectors.NearestToPointSelector((hub_d / 2, 0, web_t))).fi
 <p class="small">설명서·부품 카탈로그(PDF)와 인쇄용 포트폴리오(PDF)는 <a href="https://github.com/edeng-a/grok-cad-agent">저장소</a>의 docs 폴더에 있습니다.</p></div>
 </div></div></section>
 </main>
-<footer><div class="w">rev 3ca452b · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
+<footer><div class="w">rev 8ab3eb9 · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
 <script>{
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero = document.getElementById('hero-v');
