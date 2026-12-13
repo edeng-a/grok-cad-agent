@@ -250,6 +250,7 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
 # Helpers
 # --------------------------------------------------------------------------------------
 ImageInput = Union[str, "os.PathLike[str]", bytes, None]
+MAX_SKETCH_PIXELS = 40_000_000  # a 10 MB upload can still decode to gigabytes
 
 
 def _encode_image(image: Union[str, "os.PathLike[str]", bytes], max_side: int = 1568) -> str:
@@ -258,6 +259,9 @@ def _encode_image(image: Union[str, "os.PathLike[str]", bytes], max_side: int = 
 
     data = bytes(image) if isinstance(image, (bytes, bytearray)) else Path(image).read_bytes()
     with Image.open(io.BytesIO(data)) as raw:
+        if raw.width * raw.height > MAX_SKETCH_PIXELS:  # header only: decoded nothing yet
+            raise ValueError(f"The sketch is {raw.width} x {raw.height} px; keep it under "
+                             f"{MAX_SKETCH_PIXELS // 1_000_000} megapixels.")
         img = ImageOps.exif_transpose(raw)  # phone photos are often stored sideways
         if img.mode in ("RGBA", "LA", "P"):
             rgba = img.convert("RGBA")  # transparent PNG would otherwise turn black

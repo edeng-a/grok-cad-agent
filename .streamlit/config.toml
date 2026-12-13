@@ -8,6 +8,8 @@ font = "sans serif"
 
 [server]
 headless = true
+# Only this computer can open the app: it runs model-written code and spends the server key.
+address = "localhost"
 # Sketch photos are re-encoded to <= 1568 px JPEG before they are sent; 10 MB is plenty.
 maxUploadSize = 10
 

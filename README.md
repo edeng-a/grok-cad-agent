@@ -12,7 +12,7 @@ parameters.
 
 **Status:** everything that can be checked without an API key is checked: ten reference parts
 whose volumes are verified by hand (closed-form, to 10⁻⁸ mm³ of the CAD kernel), a spec grader
-tested on nine deliberately wrong parts, a drawing generator, 106 pytest tests and CI on every
+tested on nine deliberately wrong parts, a drawing generator, 122 pytest tests and CI on every
 push. In a live run with Claude (`claude-opus-5-5`, effort `high`) it built all ten parts from
 their text descriptions, all ten matched the specification, nine on the first attempt, for
 $0.41 in total (see [Results — live runs](#results--live-runs)). Grok has not been run live.
@@ -335,7 +335,7 @@ judging whether a self-correction loop is worth its tokens.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q        # ~80 s, 106 tests: reference parts and hand volumes, the grader, drawings,
+pytest -q        # ~80 s, 122 tests: reference parts and hand volumes, the grader, drawings,
                  # guard bypasses, geometry checks, and the agent loop driven through the real
                  # openai and anthropic SDKs against fake API endpoints (no key)
 ```
@@ -348,8 +348,14 @@ CI runs the same suite and the three demos on every push.
 allows only `cadquery`, `math` and `numpy` imports and rejects dunder access, `open` / `eval` /
 `exec` / `getattr`, CadQuery exporters/importers and numpy file I/O. The script then runs in a
 fresh subprocess with restricted builtins and the same import allow-list, an environment with
-every key and token removed, its own process group, a timeout (90 s, `CAD_TIMEOUT_S`) and, on
-Linux, memory / file-size / CPU caps. That is defence in depth, **not a sandbox**. A public
+every key and token removed, its own process group, a timeout (90 s, `CAD_TIMEOUT_S`), on
+Linux memory / file-size / CPU caps, and on Windows a Job Object that caps memory, forbids child
+processes and kills the job on timeout. Imports must be exactly `cadquery`, `math` or `numpy`
+(no submodules such as `cadquery.cqgi`), and `match` statements and strings containing `__` are
+rejected: a security review found escapes through all three, and each is now a regression test.
+The Streamlit app listens on `localhost` only. That is defence in depth, **not a sandbox**.
+To let other people use it, read [SECURITY.md](SECURITY.md): `CAD_PUBLIC=1` runs every script
+without network in its own user namespace, accepts only visitors' own keys, and rate-limits. A public
 deployment must still run it in a container: non-root, no network, read-only filesystem.
 I would not expose this to the open internet as-is.
 
