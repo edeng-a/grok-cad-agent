@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""bench.py — run ten public mechanical parts through the agent and record what happened.
+"""bench.py — run the ten public mechanical parts in parts.py through the agent and record
+what happened: not "it works", but whether each part matches its specification, how many
+attempts it needed, how long the repair loop took and what it cost.
 
-This is the honest half of the README: not "it works", but how many attempts each part needed,
-how long the repair loop took, and what it cost.
+    python bench.py --provider anthropic            # Claude (ANTHROPIC_API_KEY or `ant auth login`)
+    python bench.py --provider xai                  # Grok (XAI_API_KEY)
+    python bench.py --references                    # no API: grade the hand-written references
+                                                    # through the same pipeline (must be 10/10)
 
-    export XAI_API_KEY=...      # or .env
-    python bench.py             # → bench/results.md + bench/results.json
+Results go to bench/<provider>-<model>-<effort>/results.{md,json}; built parts go to its
+parts/ folder (not committed). Every attempt keeps its script, error, failing line, hint,
+traceback and Claude's reasoning summary in the JSON, so a failure can be read later instead
+of argued about.
 
-Every attempt keeps its script, error, failing line, hint and traceback in the JSON, so a
-failure can be read later instead of argued about. Parts are deliberately generic, public
-mechanical parts.
+"Built" means the script ran and the solid passed the geometry checks (one valid, watertight
+solid). "Spec" is stricter: the part is compared with the hand-checked reference in
+examples/ by rotation-independent fingerprints (verify.py): match / near / differs.
 """
 
 from __future__ import annotations
@@ -22,47 +28,12 @@ import statistics
 import time
 from pathlib import Path
 
-from agent import DEFAULT_MAX_REPAIRS, DEFAULT_MODEL, AgentConfig, run_agent  # loads .env
+from agent import (DEFAULT_EFFORT, DEFAULT_MAX_REPAIRS, EFFORT_ENV, PROVIDER_KEY_ENV,  # loads .env
+                   PROVIDER_LABELS, AgentConfig, api_error_text, default_model, list_models,
+                   resolve_provider, run_agent)
+from parts import PARTS
 
-PROMPTS = [
-    ("L-bracket",
-     "L-bracket: base plate 80 x 50 x 6 mm, upright leg 54 mm tall at one end, 4x M4 clearance "
-     "holes in the base 12 mm in from each end and 30 mm apart across the width, 2x M4 "
-     "clearance holes 30 mm up the leg, 1 mm chamfer on the leg top."),
-    ("stepped collar",
-     "Stepped shaft collar, 20 mm long: Ø30 for the first 12 mm, Ø22 for the last 8 mm, Ø12 "
-     "bore through, 0.6 mm chamfer on every circular edge."),
-    ("4-hole flange",
-     "Round flange: Ø120 plate 12 mm thick, Ø40 centre bore, raised hub Ø70 x 8 mm, 4x Ø14 "
-     "bolt holes on a 90 mm bolt circle at 45 degrees."),
-    ("motor mount plate",
-     "NEMA 17 motor mount plate: 100 x 70 x 8 mm, central Ø22 boss clearance hole, 4x Ø3.4 "
-     "holes on a 31 x 31 mm square pattern for M3 screws, 4x Ø4.5 mounting holes in the "
-     "corners 8 mm from the edges, 2 mm fillets on the outside corners."),
-    ("bearing block",
-     "Bearing block for a 608 bearing: block 50 x 30 x 25 mm, Ø22 bore 7 mm deep from the top "
-     "face as a bearing seat, Ø12 through hole below it, 2x Ø6.6 holes for M6 bolts through "
-     "the 50 mm direction, 3 mm chamfer on the seat edge."),
-    ("V-belt pulley (simplified)",
-     "Simplified V-belt pulley: Ø80 outside, 20 mm face width, Ø12 bore with a 4 mm keyway, "
-     "one 8 mm wide 4 mm deep groove in the middle of the face, 1 mm chamfers on the rims."),
-    ("pipe clamp half",
-     "Half pipe clamp for a Ø54 pipe: half-cylinder shell with 27 mm inner radius, 8 mm wall, "
-     "40 mm wide, two flat 8 mm thick ears at the split line sticking out 20 mm from the "
-     "shell, each with a Ø6.6 bolt hole 45 mm from the pipe axis."),
-    ("gear blank",
-     "Gear blank: Ø60 x 8 mm web with a Ø30 hub standing 4 mm proud on one face (12 mm "
-     "overall), Ø20 bore with a 6 x 3 mm keyway, 1 mm chamfer on the outer rim edges, 2 mm "
-     "fillet where the hub meets the web, one solid."),
-    ("hinge leaf",
-     "Hinge leaf: 60 x 30 x 3 mm plate, three Ø6 knuckles 8 mm long along one 60 mm edge, "
-     "alternating, with a Ø3 pin hole through them, and 4x Ø3.2 countersunk holes in the "
-     "plate."),
-    ("enclosure lid",
-     "Enclosure lid: 120 x 80 x 4 mm top, 15 mm skirt with 3 mm walls, 2 mm fillet on the four "
-     "outer vertical corners, 4x M3 bosses 6 mm OD inside the corners with 3 mm pilot holes, "
-     "and a 2 mm step around the inside edge for a gasket."),
-]
+SPEC_MARK = {"match": "✅ match", "near": "🟡 near", "differs": "❌ differs", None: "—"}
 
 
 def first_ok_attempt(history: list) -> int | None:
@@ -82,24 +53,43 @@ def relative_paths(files: dict | None) -> dict | None:
     return out
 
 
-def render_markdown(rows: list, model: str, max_repairs: int) -> str:
-    lines = ["| # | part | result | first ok at | attempts | wall time | tokens (out) | cost |",
-             "|---|---|---|---|---|---|---|---|"]
+def grade(step_path: str | None, reference: dict) -> dict | None:
+    if not step_path or not Path(step_path).exists():
+        return None
+    import verify
+
+    try:
+        return verify.compare(verify.fingerprint(step_path), reference)
+    except Exception as exc:  # noqa: BLE001 - an unreadable STEP is a failed grade, not a crash
+        return {"verdict": "differs", "reasons": [f"could not fingerprint: {exc}"]}
+
+
+def render_markdown(rows: list, meta: dict) -> str:
+    lines = ["| # | part | built | spec | first ok at | attempts | wall time | tokens (out) | cost |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        mark = "✅" if r["ok"] else ("⚠️ check" if r["partial"] else "❌")
+        built = "✅" if r["ok"] else ("⚠️ check" if r["partial"] else "❌")
+        spec = r.get("spec") or {}
+        why = f" · {spec['reasons'][0]}" if spec.get("verdict") in ("near", "differs") and \
+            spec.get("reasons") else ""
         lines.append(
-            f"| {r['n']} | {r['name']} | {mark} | {r['first_ok_attempt'] or '—'} | "
-            f"{r['attempts']}/{r['max_attempts']} | {r['wall_s']} s | "
-            f"{r['tokens']:,} ({r['output_tokens']:,}) | ${r['cost_usd']:.3f} |")
+            f"| {r['n']} | {r['name']} | {built} | {SPEC_MARK[spec.get('verdict')]}{why} | "
+            f"{r['first_ok_attempt'] or '—'} | {r['attempts']}/{r['max_attempts']} | "
+            f"{r['wall_s']} s | {r['tokens']:,} ({r['output_tokens']:,}) | ${r['cost_usd']:.3f} |")
     n = len(rows)
     built = sum(r["ok"] for r in rows)
+    verdicts = [(r.get("spec") or {}).get("verdict") for r in rows]
+    max_attempts = max([r["max_attempts"] for r in rows] or [1])
     solved_by = [sum(1 for r in rows if r["first_ok_attempt"] and r["first_ok_attempt"] <= k)
-                 for k in range(1, max_repairs + 2)]
+                 for k in range(1, max_attempts + 1)]
     walls = [r["wall_s"] for r in rows if r["ok"]]
+    who = meta["label"] if meta["provider"] == "references" else \
+        f"{meta['label']} `{meta['model']}`" + (f", effort `{meta['effort']}`" if meta["effort"] else "")
     lines += [
         "",
-        f"**{built}/{n} built and verified** with `{model}`, up to {max_repairs} repair rounds, "
-        f"run {time.strftime('%Y-%m-%d')}.",
+        f"**{built}/{n} built and verified, {verdicts.count('match')}/{n} match the "
+        f"specification** ({verdicts.count('near')} near, {verdicts.count('differs')} differ) — "
+        f"{who}, up to {meta['max_repairs']} repair rounds, run {meta['date']}.",
         "",
         "solved by attempt k (one run per part, not pass@k sampling): "
         + " · ".join(f"k={k}: {v}/{n}" for k, v in enumerate(solved_by, start=1)),
@@ -110,72 +100,123 @@ def render_markdown(rows: list, model: str, max_repairs: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="Benchmark the Grok CAD agent on 10 public parts")
-    ap.add_argument("--out", default="bench")
-    ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--max-repairs", type=int, default=DEFAULT_MAX_REPAIRS)
-    ap.add_argument("--only", default=None, help="substring filter on the part name")
-    args = ap.parse_args()
+def run_part(idx: int, part, args, out_dir: Path, provider: str) -> dict:
+    started = time.time()
+    part_dir = out_dir / "parts" / f"{idx:02d}-{part.key}"
+    if provider == "references":
+        from cad_exec import execute_cadquery_code
 
-    if not os.getenv("XAI_API_KEY"):
-        print("XAI_API_KEY is not set (export it or put it in .env). Nothing was run.")
-        return 2
-
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    rows = []
-    for idx, (name, prompt) in enumerate(PROMPTS, start=1):
-        if args.only and args.only.lower() not in name.lower():
-            continue
-        print(f"[{idx:02d}/{len(PROMPTS)}] {name} … ", end="", flush=True)
-        started = time.time()
-        final = None
-
-        slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
-        cfg = AgentConfig(model=args.model, max_repairs=args.max_repairs,
-                          out_dir=out_dir / f"{idx:02d}-{slug}")
-        tracebacks = {}
-        for event in run_agent(prompt, config=cfg):
+        code = part.script.read_text(encoding="utf-8")
+        res = execute_cadquery_code(code, out_dir=part_dir, stem="part")
+        attempt = {"attempt": 1, "ok": res["ok"], "built": res.get("built"), "code": code,
+                   "error_type": res.get("error_type"), "error": res.get("error")}
+        final = {"ok": res["ok"], "partial": bool(res.get("built")) and not res["ok"],
+                 "attempts": 1, "max_attempts": 1, "history": [attempt], "usage": {},
+                 "cost_usd": 0.0, "geometry": res.get("geometry"), "files": res.get("files"),
+                 "text": "hand-written reference script", "api_calls": 0}
+        tracebacks = {1: res.get("traceback")}
+    else:
+        cfg = AgentConfig(provider=provider, model=args.model, max_repairs=args.max_repairs,
+                          reasoning_effort=args.reasoning_effort, out_dir=part_dir, stem="part")
+        final, tracebacks = {}, {}
+        for event in run_agent(part.prompt, config=cfg):
             if event["type"] == "tool_result" and not event["result"]["ok"]:
                 tracebacks[event["attempt"]] = event["result"].get("traceback")
+            elif event["type"] == "notice":
+                print(f"\n    note: {event['text']}", end="", flush=True)
             elif event["type"] == "final":
                 final = event
-        final = final or {}
-        usage = final.get("usage") or {}
-        history = [h | {"traceback": tracebacks.get(h["attempt"])}
-                   for h in final.get("history") or []]
+    usage = final.get("usage") or {}
+    history = [h | {"traceback": tracebacks.get(h["attempt"])} for h in final.get("history") or []]
+    return {
+        "n": idx,
+        "key": part.key,
+        "name": part.name,
+        "prompt": part.prompt,
+        "ok": bool(final.get("ok")),
+        "partial": bool(final.get("partial")),
+        "first_ok_attempt": first_ok_attempt(history),
+        "attempts": final.get("attempts", 0),
+        "max_attempts": final.get("max_attempts", args.max_repairs + 1),
+        "wall_s": round(time.time() - started, 1),
+        "api_calls": final.get("api_calls", 0),
+        "tokens": usage.get("total_tokens", 0),
+        "output_tokens": usage.get("output_tokens", 0),
+        "usage": usage,
+        "cost_usd": final.get("cost_usd", 0.0),
+        "geometry": final.get("geometry"),
+        "artifacts": relative_paths(final.get("files")),
+        "attempts_log": history,  # script, error, failing line, hint, traceback, reasoning
+        "final_text": final.get("text"),
+        "final_code": final.get("code") or (history[-1]["code"] if history else None),
+    }
 
-        rows.append({
-            "n": idx,
-            "name": name,
-            "prompt": prompt,
-            "ok": bool(final.get("ok")),
-            "partial": bool(final.get("partial")),
-            "first_ok_attempt": first_ok_attempt(history),
-            "attempts": final.get("attempts", 0),
-            "max_attempts": final.get("max_attempts", args.max_repairs + 1),
-            "wall_s": round(time.time() - started, 1),
-            "api_calls": final.get("api_calls", 0),
-            "tokens": usage.get("total_tokens", 0),
-            "output_tokens": usage.get("output_tokens", 0),
-            "usage": usage,
-            "cost_usd": final.get("cost_usd", 0.0),
-            "geometry": final.get("geometry"),
-            "artifacts": relative_paths(final.get("files")),
-            "attempts_log": history,  # script, error, failing line, hint, traceback
-            "final_text": final.get("text"),
-        })
-        r = rows[-1]
-        print("ok" if r["ok"] else ("built, check failed" if r["partial"]
-                                    else f"FAILED ({r['attempts']} attempts)"))
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Benchmark the CAD agent on 10 public parts")
+    ap.add_argument("--provider", choices=["anthropic", "claude", "xai", "grok"], default=None,
+                    help="default: CAD_PROVIDER, else whichever API key is set")
+    ap.add_argument("--references", action="store_true",
+                    help="no API: grade the hand-written reference scripts (pipeline check)")
+    ap.add_argument("--model", default=None, help="default: the provider's default model")
+    ap.add_argument("--reasoning-effort", default=None,
+                    choices=["low", "medium", "high", "xhigh", "max"],
+                    help="Claude: output_config.effort (default high); Grok: reasoning_effort")
+    ap.add_argument("--max-repairs", type=int, default=DEFAULT_MAX_REPAIRS)
+    ap.add_argument("--only", default=None, help="substring filter on the part name or key")
+    ap.add_argument("--out", default="bench", help="parent folder of the run folder")
+    args = ap.parse_args()
+
+    if args.references:
+        provider, label, model, effort = "references", "hand-written references", "-", None
+        args.max_repairs = 0
+    else:
+        provider = resolve_provider(args.provider, args.model)
+        label = PROVIDER_LABELS[provider]
+        model = args.model = args.model or default_model(provider)
+        effort = args.reasoning_effort = (args.reasoning_effort
+                                          or os.getenv(EFFORT_ENV[provider], "").strip()
+                                          or DEFAULT_EFFORT[provider])
+        key = os.getenv(PROVIDER_KEY_ENV[provider], "").strip() or None
+        try:  # a free call first: a bad key should not cost ten failed parts
+            available = list_models(key, provider=provider)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Cannot reach {label}: {api_error_text(exc)}\nNothing was run.")
+            if provider == "anthropic":
+                print("Sign in with `ant auth login`, or set ANTHROPIC_API_KEY (.env or env).")
+            else:
+                print("Set XAI_API_KEY (.env or env).")
+            return 2
+        if available and model not in available:
+            print(f"note: {model} is not in this key's model list; trying it anyway.")
+
+    run_name = "references" if args.references else re.sub(
+        r"[^A-Za-z0-9.]+", "-", f"{provider}-{model}" + (f"-{effort}" if effort else "")).strip("-")
+    out_dir = Path(args.out) / run_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    meta = {"provider": provider, "label": label, "model": model, "effort": effort,
+            "max_repairs": args.max_repairs, "date": time.strftime("%Y-%m-%d")}
+
+    import verify  # cadquery import is slow, so only after the key check
+
+    refs = verify.reference_fingerprints(Path(args.out) / ".reference")
+    rows = []
+    for idx, part in enumerate(PARTS, start=1):
+        if args.only and args.only.lower() not in (part.name + part.key).lower():
+            continue
+        print(f"[{idx:02d}/{len(PARTS)}] {part.name} … ", end="", flush=True)
+        row = run_part(idx, part, args, out_dir, provider)
+        row["spec"] = grade((row["artifacts"] or {}).get("step"), refs[part.key])
+        rows.append(row)
+        spec = (row["spec"] or {}).get("verdict")
+        print(("ok" if row["ok"] else "built, check failed" if row["partial"]
+               else f"FAILED ({row['attempts']} attempts)") + (f" · spec {spec}" if spec else ""))
 
         # rewrite after every part so an interrupted run still leaves a table
-        (out_dir / "results.md").write_text(render_markdown(rows, args.model, args.max_repairs),
-                                            encoding="utf-8")
+        (out_dir / "results.md").write_text(render_markdown(rows, meta), encoding="utf-8")
         (out_dir / "results.json").write_text(
-            json.dumps(rows, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+            json.dumps({"meta": meta, "rows": rows}, indent=2, ensure_ascii=False, default=str),
+            encoding="utf-8")
 
     print(f"\nwrote {out_dir / 'results.md'} and {out_dir / 'results.json'}")
     return 0

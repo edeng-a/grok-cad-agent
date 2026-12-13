@@ -1,0 +1,782 @@
+{
+  "meta": {
+    "provider": "references",
+    "label": "hand-written references",
+    "model": "-",
+    "effort": null,
+    "max_repairs": 0,
+    "date": "2026-12-13"
+  },
+  "rows": [
+    {
+      "n": 1,
+      "key": "l_bracket",
+      "name": "L-bracket",
+      "prompt": "L-bracket: base plate 80 x 50 x 6 mm with an upright leg, 6 mm thick, at one end, 54 mm tall overall. 4x Ø4.5 (M4 clearance) holes through the base, centres 12 mm from each end of the part and 30 mm apart across the width; 2x Ø4.5 holes through the leg, 30 mm apart, centres 30 mm above the underside of the base. 1 mm chamfer on the four top edges of the leg.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 80.003,
+          "y": 50.0,
+          "z": 54.003,
+          "min": [
+            -0.003,
+            -25.0,
+            -0.003
+          ],
+          "max": [
+            80.0,
+            25.0,
+            54.0
+          ]
+        },
+        "volume_mm3": 37772.78,
+        "surface_area_mm2": 15186.82,
+        "solid_count": 1,
+        "face_count": 18,
+        "edge_count": 44,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 1564,
+          "vertices": 772,
+          "watertight": true,
+          "mesh_volume_mm3": 37773.73,
+          "volume_delta_pct": 0.003
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/01-l_bracket/part.stl",
+        "step": "bench/references/parts/01-l_bracket/part.step",
+        "script": "bench/references/parts/01-l_bracket/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# L-bracket with 4x M4 clearance holes in the base and 2x in the upright leg.\n# Reference model used by `python agent.py --demo l_bracket`.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nbase_len = 80.0        # X, base plate length\nbase_wid = 50.0        # Y, base plate width\nthick = 6.0            # plate and leg thickness\nleg_h = 54.0           # Z, overall height\nhole_d = 4.5           # M4 clearance\nhole_inset = 12.0      # hole centre distance from the free end of the base\nhole_span = 15.0       # +/- Y position of the base holes\nleg_hole_z = 30.0      # Z position of the holes in the leg\nchamfer = 1.0\n\n# --- base plate: 0..80 in X, -25..25 in Y, 0..6 in Z -------------------------------\nbase = cq.Workplane(\"XY\").box(base_len, base_wid, thick, centered=(False, True, False))\n\n# --- upright leg at the X=0 end, sharing the base footprint -------------------------\nleg = cq.Workplane(\"XY\").box(thick, base_wid, leg_h, centered=(False, True, False))\n\nblank = base.union(leg)\n\n# --- 4x M4 through the base, vertical -------------------------------------------------\nbase_holes = (\n    cq.Workplane(\"XY\")\n    .pushPoints(\n        [(x, y) for x in (hole_inset, base_len - hole_inset)\n                for y in (-hole_span, hole_span)]\n    )\n    .circle(hole_d / 2)\n    .extrude(thick)\n)\n\n# --- 2x M4 through the leg, horizontal ------------------------------------------------\nleg_holes = (\n    cq.Workplane(\"YZ\")                       # normal +X: local (y, z) = global (Y, Z)\n    .pushPoints([(-hole_span, leg_hole_z), (hole_span, leg_hole_z)])\n    .circle(hole_d / 2)\n    .extrude(thick)\n)\n\nresult = blank.cut(base_holes).cut(leg_holes)\n\n# --- break the top edge of the leg ----------------------------------------------------\nresult = result.edges(\">Z\").chamfer(chamfer)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# L-bracket with 4x M4 clearance holes in the base and 2x in the upright leg.\n# Reference model used by `python agent.py --demo l_bracket`.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nbase_len = 80.0        # X, base plate length\nbase_wid = 50.0        # Y, base plate width\nthick = 6.0            # plate and leg thickness\nleg_h = 54.0           # Z, overall height\nhole_d = 4.5           # M4 clearance\nhole_inset = 12.0      # hole centre distance from the free end of the base\nhole_span = 15.0       # +/- Y position of the base holes\nleg_hole_z = 30.0      # Z position of the holes in the leg\nchamfer = 1.0\n\n# --- base plate: 0..80 in X, -25..25 in Y, 0..6 in Z -------------------------------\nbase = cq.Workplane(\"XY\").box(base_len, base_wid, thick, centered=(False, True, False))\n\n# --- upright leg at the X=0 end, sharing the base footprint -------------------------\nleg = cq.Workplane(\"XY\").box(thick, base_wid, leg_h, centered=(False, True, False))\n\nblank = base.union(leg)\n\n# --- 4x M4 through the base, vertical -------------------------------------------------\nbase_holes = (\n    cq.Workplane(\"XY\")\n    .pushPoints(\n        [(x, y) for x in (hole_inset, base_len - hole_inset)\n                for y in (-hole_span, hole_span)]\n    )\n    .circle(hole_d / 2)\n    .extrude(thick)\n)\n\n# --- 2x M4 through the leg, horizontal ------------------------------------------------\nleg_holes = (\n    cq.Workplane(\"YZ\")                       # normal +X: local (y, z) = global (Y, Z)\n    .pushPoints([(-hole_span, leg_hole_z), (hole_span, leg_hole_z)])\n    .circle(hole_d / 2)\n    .extrude(thick)\n)\n\nresult = blank.cut(base_holes).cut(leg_holes)\n\n# --- break the top edge of the leg ----------------------------------------------------\nresult = result.edges(\">Z\").chamfer(chamfer)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 2,
+      "key": "shaft_collar",
+      "name": "Stepped shaft collar",
+      "prompt": "Stepped shaft collar, 20 mm long overall: Ø30 for the first 12 mm, Ø22 for the remaining 8 mm, a Ø12 bore all the way through, and a 0.6 mm chamfer on every circular edge (including the inside corner of the step).",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 1.9,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 30.029,
+          "y": 30.038,
+          "z": 20.044,
+          "min": [
+            -15.005,
+            -15.019,
+            -0.024
+          ],
+          "max": [
+            15.024,
+            15.019,
+            20.02
+          ]
+        },
+        "volume_mm3": 9214.37,
+        "surface_area_mm2": 3484.06,
+        "solid_count": 1,
+        "face_count": 12,
+        "edge_count": 21,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 1512,
+          "vertices": 756,
+          "watertight": true,
+          "mesh_volume_mm3": 9199.1,
+          "volume_delta_pct": -0.166
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/02-shaft_collar/part.stl",
+        "step": "bench/references/parts/02-shaft_collar/part.step",
+        "script": "bench/references/parts/02-shaft_collar/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Stepped shaft collar: Ø30 x 12 mm stepping to Ø22 x 8 mm, Ø12 bore through.\n# Reference model used by `python agent.py --demo shaft_collar`.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nbig_od = 30.0\nbig_len = 12.0\nsmall_od = 22.0\nsmall_len = 8.0\nbore_d = 12.0\nchamfer = 0.6\n\n# --- two coaxial cylinders -----------------------------------------------------------\nbig = cq.Workplane(\"XY\").circle(big_od / 2).extrude(big_len)\nsmall = cq.Workplane(\"XY\").workplane(offset=big_len).circle(small_od / 2).extrude(small_len)\nblank = big.union(small)\n\n# --- Ø12 bore, cut past both ends to avoid a coincident-face boolean ------------------\nbore = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .circle(bore_d / 2)\n    .extrude(big_len + small_len + 2.0)\n)\nresult = blank.cut(bore)\n\n# --- break every circular edge (step faces and bore ends) -----------------------------\nresult = result.edges(\"%CIRCLE\").chamfer(chamfer)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Stepped shaft collar: Ø30 x 12 mm stepping to Ø22 x 8 mm, Ø12 bore through.\n# Reference model used by `python agent.py --demo shaft_collar`.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nbig_od = 30.0\nbig_len = 12.0\nsmall_od = 22.0\nsmall_len = 8.0\nbore_d = 12.0\nchamfer = 0.6\n\n# --- two coaxial cylinders -----------------------------------------------------------\nbig = cq.Workplane(\"XY\").circle(big_od / 2).extrude(big_len)\nsmall = cq.Workplane(\"XY\").workplane(offset=big_len).circle(small_od / 2).extrude(small_len)\nblank = big.union(small)\n\n# --- Ø12 bore, cut past both ends to avoid a coincident-face boolean ------------------\nbore = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .circle(bore_d / 2)\n    .extrude(big_len + small_len + 2.0)\n)\nresult = blank.cut(bore)\n\n# --- break every circular edge (step faces and bore ends) -----------------------------\nresult = result.edges(\"%CIRCLE\").chamfer(chamfer)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 3,
+      "key": "flange",
+      "name": "4-hole flange",
+      "prompt": "Round flange: Ø120 x 12 mm plate with a raised hub Ø70 x 8 mm on one face (20 mm overall), a Ø40 bore through both, 4x Ø14 through holes on a 90 mm bolt circle at 45°, 135°, 225° and 315°, and a 0.8 mm chamfer on every circular edge (including the hub root and both ends of every hole).",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 120.079,
+          "y": 120.116,
+          "z": 20.124,
+          "min": [
+            -60.002,
+            -60.058,
+            -0.077
+          ],
+          "max": [
+            60.077,
+            60.058,
+            20.047
+          ]
+        },
+        "volume_mm3": 133545.13,
+        "surface_area_mm2": 28946.84,
+        "solid_count": 1,
+        "face_count": 24,
+        "edge_count": 49,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 3544,
+          "vertices": 1764,
+          "watertight": true,
+          "mesh_volume_mm3": 133323.85,
+          "volume_delta_pct": -0.166
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/03-flange/part.stl",
+        "step": "bench/references/parts/03-flange/part.step",
+        "script": "bench/references/parts/03-flange/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# 4-hole flange: Ø120 plate, 12 mm thick, Ø70 x 8 mm hub, Ø40 bore, 4x Ø14 on PCD 90.\n# Reference model used by `python agent.py --demo flange`.\nimport math\n\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nplate_od = 120.0\nplate_thk = 12.0\nhub_od = 70.0\nhub_h = 8.0\nbore_d = 40.0\nbolt_pcd = 90.0\nbolt_d = 14.0\nbolt_angles = (45.0, 135.0, 225.0, 315.0)\nchamfer = 0.8\n\n# --- plate + raised hub ---------------------------------------------------------------\nplate = cq.Workplane(\"XY\").circle(plate_od / 2).extrude(plate_thk)\nhub = cq.Workplane(\"XY\").workplane(offset=plate_thk).circle(hub_od / 2).extrude(hub_h)\nblank = plate.union(hub)\n\n# --- Ø40 through-bore ------------------------------------------------------------------\nbore = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .circle(bore_d / 2)\n    .extrude(plate_thk + hub_h + 2.0)\n)\n\n# --- 4x Ø14 bolt holes on a 90 mm bolt circle, through the plate -------------------------\nbolt_points = [\n    (bolt_pcd / 2 * math.cos(math.radians(a)), bolt_pcd / 2 * math.sin(math.radians(a)))\n    for a in bolt_angles\n]\nbolt_holes = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .pushPoints(bolt_points)\n    .circle(bolt_d / 2)\n    .extrude(plate_thk + 2.0)\n)\n\nresult = blank.cut(bore).cut(bolt_holes)\n\n# --- break the circular edges -----------------------------------------------------------\nresult = result.edges(\"%CIRCLE\").chamfer(chamfer)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# 4-hole flange: Ø120 plate, 12 mm thick, Ø70 x 8 mm hub, Ø40 bore, 4x Ø14 on PCD 90.\n# Reference model used by `python agent.py --demo flange`.\nimport math\n\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nplate_od = 120.0\nplate_thk = 12.0\nhub_od = 70.0\nhub_h = 8.0\nbore_d = 40.0\nbolt_pcd = 90.0\nbolt_d = 14.0\nbolt_angles = (45.0, 135.0, 225.0, 315.0)\nchamfer = 0.8\n\n# --- plate + raised hub ---------------------------------------------------------------\nplate = cq.Workplane(\"XY\").circle(plate_od / 2).extrude(plate_thk)\nhub = cq.Workplane(\"XY\").workplane(offset=plate_thk).circle(hub_od / 2).extrude(hub_h)\nblank = plate.union(hub)\n\n# --- Ø40 through-bore ------------------------------------------------------------------\nbore = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .circle(bore_d / 2)\n    .extrude(plate_thk + hub_h + 2.0)\n)\n\n# --- 4x Ø14 bolt holes on a 90 mm bolt circle, through the plate -------------------------\nbolt_points = [\n    (bolt_pcd / 2 * math.cos(math.radians(a)), bolt_pcd / 2 * math.sin(math.radians(a)))\n    for a in bolt_angles\n]\nbolt_holes = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .pushPoints(bolt_points)\n    .circle(bolt_d / 2)\n    .extrude(plate_thk + 2.0)\n)\n\nresult = blank.cut(bore).cut(bolt_holes)\n\n# --- break the circular edges -----------------------------------------------------------\nresult = result.edges(\"%CIRCLE\").chamfer(chamfer)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 4,
+      "key": "motor_mount",
+      "name": "NEMA 17 motor mount plate",
+      "prompt": "NEMA 17 motor mount plate, 100 x 70 x 8 mm, all holes through: a Ø22 hole in the centre for the motor's pilot boss, 4x Ø3.4 holes on a 31 x 31 mm square centred on it (M3 motor screws), 4x Ø4.5 mounting holes with centres 8 mm in from both adjacent edges, and R2 fillets on the four vertical corner edges.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 100.005,
+          "y": 70.005,
+          "z": 8.027,
+          "min": [
+            -50.002,
+            -35.002,
+            -0.014
+          ],
+          "max": [
+            50.002,
+            35.002,
+            8.014
+          ]
+        },
+        "volume_mm3": 52132.0,
+        "surface_area_mm2": 17072.65,
+        "solid_count": 1,
+        "face_count": 19,
+        "edge_count": 51,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 2572,
+          "vertices": 1270,
+          "watertight": true,
+          "mesh_volume_mm3": 52138.2,
+          "volume_delta_pct": 0.012
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/04-motor_mount/part.stl",
+        "step": "bench/references/parts/04-motor_mount/part.step",
+        "script": "bench/references/parts/04-motor_mount/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# NEMA 17 motor mount plate: 100 x 70 x 8 mm, Ø22 pilot hole, 4x Ø3.4 on a 31 mm square,\n# 4x Ø4.5 mounting holes 8 mm in from the edges, R2 vertical corners.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nlength, width, thick = 100.0, 70.0, 8.0\ncorner_r = 2.0\npilot_d = 22.0          # NEMA 17 pilot boss Ø22 (motor flange 42.3 mm square)\nmotor_pitch = 31.0      # NEMA 17 screw square\nmotor_hole_d = 3.4      # M3 clearance, ISO 273 medium\nmount_inset = 8.0       # mounting-hole centres from both adjacent edges\nmount_hole_d = 4.5      # M4 clearance, ISO 273 medium\n\n# --- plate: centred on the origin in X/Y, 0..8 in Z ----------------------------------\nplate = (\n    cq.Workplane(\"XY\")\n    .box(length, width, thick, centered=(True, True, False))\n    .edges(\"|Z\")\n    .fillet(corner_r)\n)\n\n# --- holes, all through, drilled from the top face ------------------------------------\nresult = plate.faces(\">Z\").workplane().hole(pilot_d)\nresult = (\n    result.faces(\">Z\").workplane()\n    .rect(motor_pitch, motor_pitch, forConstruction=True).vertices()\n    .hole(motor_hole_d)\n)\nresult = (\n    result.faces(\">Z\").workplane()\n    .rect(length - 2 * mount_inset, width - 2 * mount_inset, forConstruction=True).vertices()\n    .hole(mount_hole_d)\n)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# NEMA 17 motor mount plate: 100 x 70 x 8 mm, Ø22 pilot hole, 4x Ø3.4 on a 31 mm square,\n# 4x Ø4.5 mounting holes 8 mm in from the edges, R2 vertical corners.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nlength, width, thick = 100.0, 70.0, 8.0\ncorner_r = 2.0\npilot_d = 22.0          # NEMA 17 pilot boss Ø22 (motor flange 42.3 mm square)\nmotor_pitch = 31.0      # NEMA 17 screw square\nmotor_hole_d = 3.4      # M3 clearance, ISO 273 medium\nmount_inset = 8.0       # mounting-hole centres from both adjacent edges\nmount_hole_d = 4.5      # M4 clearance, ISO 273 medium\n\n# --- plate: centred on the origin in X/Y, 0..8 in Z ----------------------------------\nplate = (\n    cq.Workplane(\"XY\")\n    .box(length, width, thick, centered=(True, True, False))\n    .edges(\"|Z\")\n    .fillet(corner_r)\n)\n\n# --- holes, all through, drilled from the top face ------------------------------------\nresult = plate.faces(\">Z\").workplane().hole(pilot_d)\nresult = (\n    result.faces(\">Z\").workplane()\n    .rect(motor_pitch, motor_pitch, forConstruction=True).vertices()\n    .hole(motor_hole_d)\n)\nresult = (\n    result.faces(\">Z\").workplane()\n    .rect(length - 2 * mount_inset, width - 2 * mount_inset, forConstruction=True).vertices()\n    .hole(mount_hole_d)\n)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 5,
+      "key": "bearing_block",
+      "name": "Bearing block (608)",
+      "prompt": "Bearing block for a 608 bearing: rectangular block 60 x 30 x 20 mm (length x width x height). From the centre of the top face: a Ø22 bearing seat 7 mm deep, continued by a Ø16 hole through the rest of the block. 2x Ø6.6 vertical through holes for M6 bolts on the length centre line, 22 mm either side of the seat axis. 1 mm x 45° chamfer on the top edge of the bearing seat.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 1.9,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 60.0,
+          "y": 30.0,
+          "z": 20.039,
+          "min": [
+            -30.0,
+            -15.0,
+            -0.01
+          ],
+          "max": [
+            30.0,
+            15.0,
+            20.029
+          ]
+        },
+        "volume_mm3": 29321.18,
+        "surface_area_mm2": 8588.48,
+        "solid_count": 1,
+        "face_count": 12,
+        "edge_count": 26,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 1158,
+          "vertices": 575,
+          "watertight": true,
+          "mesh_volume_mm3": 29332.25,
+          "volume_delta_pct": 0.038
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/05-bearing_block/part.stl",
+        "step": "bench/references/parts/05-bearing_block/part.step",
+        "script": "bench/references/parts/05-bearing_block/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Bearing block for a 608 deep-groove ball bearing (8 x 22 x 7): 60 x 30 x 20 mm block,\n# Ø22 x 7 seat from the top with a Ø16 relief hole through, 2x Ø6.6 bolt holes, 1 mm\n# lead-in chamfer on the seat.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nlength, width, height = 60.0, 30.0, 20.0\nseat_d, seat_depth = 22.0, 7.0   # 608 outer ring Ø22 x 7 (a real seat would be Ø22 H7/J7)\nrelief_d = 16.0                  # through hole under the seat: the shoulder carries the outer\n                                 # ring only, the inner ring (≈Ø12) runs free\nbolt_d = 6.6                     # M6 clearance, ISO 273 medium\nbolt_offset = 22.0               # bolt centres ±22 mm from the seat axis, on the long centre line\nseat_chamfer = 1.0               # lead-in for pressing the bearing in\n\n# --- block: centred in X/Y, 0..20 in Z ------------------------------------------------\nblock = cq.Workplane(\"XY\").box(length, width, height, centered=(True, True, False))\n\n# --- seat + relief: a counterbored through hole from the top face ----------------------\nresult = block.faces(\">Z\").workplane().cboreHole(relief_d, seat_d, seat_depth)\n\n# --- 2x M6 bolt holes, vertical, through ------------------------------------------------\nresult = (\n    result.faces(\">Z\").workplane()\n    .pushPoints([(-bolt_offset, 0.0), (bolt_offset, 0.0)])\n    .hole(bolt_d)\n)\n\n# --- lead-in chamfer on the seat's top edge (the only edge centred on the axis at the top)\nresult = result.edges(cq.selectors.BoxSelector((-1, -1, height - 0.1), (1, 1, height + 0.1)))\nresult = result.chamfer(seat_chamfer)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Bearing block for a 608 deep-groove ball bearing (8 x 22 x 7): 60 x 30 x 20 mm block,\n# Ø22 x 7 seat from the top with a Ø16 relief hole through, 2x Ø6.6 bolt holes, 1 mm\n# lead-in chamfer on the seat.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nlength, width, height = 60.0, 30.0, 20.0\nseat_d, seat_depth = 22.0, 7.0   # 608 outer ring Ø22 x 7 (a real seat would be Ø22 H7/J7)\nrelief_d = 16.0                  # through hole under the seat: the shoulder carries the outer\n                                 # ring only, the inner ring (≈Ø12) runs free\nbolt_d = 6.6                     # M6 clearance, ISO 273 medium\nbolt_offset = 22.0               # bolt centres ±22 mm from the seat axis, on the long centre line\nseat_chamfer = 1.0               # lead-in for pressing the bearing in\n\n# --- block: centred in X/Y, 0..20 in Z ------------------------------------------------\nblock = cq.Workplane(\"XY\").box(length, width, height, centered=(True, True, False))\n\n# --- seat + relief: a counterbored through hole from the top face ----------------------\nresult = block.faces(\">Z\").workplane().cboreHole(relief_d, seat_d, seat_depth)\n\n# --- 2x M6 bolt holes, vertical, through ------------------------------------------------\nresult = (\n    result.faces(\">Z\").workplane()\n    .pushPoints([(-bolt_offset, 0.0), (bolt_offset, 0.0)])\n    .hole(bolt_d)\n)\n\n# --- lead-in chamfer on the seat's top edge (the only edge centred on the axis at the top)\nresult = result.edges(cq.selectors.BoxSelector((-1, -1, height - 0.1), (1, 1, height + 0.1)))\nresult = result.chamfer(seat_chamfer)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 6,
+      "key": "vbelt_pulley",
+      "name": "V-belt pulley (simplified)",
+      "prompt": "Simplified V-belt pulley: Ø80 x 20 mm wide disc with a Ø12 bore. One groove around the rim, centred on the width: symmetric trapezoid 10 mm wide at the Ø80 surface, 6 mm deep, 4 mm wide flat bottom. Keyway in the bore: 4 mm wide, through the full width, its flat 7.8 mm from the bore axis. 1 mm x 45° chamfer on both outer rim edges.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 1.9,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 80.263,
+          "y": 80.288,
+          "z": 20.11,
+          "min": [
+            -40.107,
+            -40.144,
+            -0.055
+          ],
+          "max": [
+            40.156,
+            40.144,
+            20.055
+          ]
+        },
+        "volume_mm3": 87989.57,
+        "surface_area_mm2": 16839.5,
+        "solid_count": 1,
+        "face_count": 13,
+        "edge_count": 27,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 1248,
+          "vertices": 624,
+          "watertight": true,
+          "mesh_volume_mm3": 87843.03,
+          "volume_delta_pct": -0.167
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/06-vbelt_pulley/part.stl",
+        "step": "bench/references/parts/06-vbelt_pulley/part.step",
+        "script": "bench/references/parts/06-vbelt_pulley/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Simplified V-belt pulley: Ø80 x 20 mm, one trapezoidal groove (10 mm wide at the rim,\n# 6 mm deep, 4 mm flat bottom), Ø12 bore with a 4 mm keyway, 1 mm rim chamfers.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nod, face_w = 80.0, 20.0\nbore_d = 12.0\ngroove_top, groove_bottom, groove_depth = 10.0, 4.0, 6.0   # centred on the face width\nrim_chamfer = 1.0\nkey_w = 4.0          # 4 x 4 key for Ø10-12 shafts (KS B 1311 / ISO 6885 series)\nkey_flat = 7.8       # keyway flat from the bore axis: 6 + t2 1.8\n\n# --- turned body: half cross-section (radius, axial) revolved about Z ------------------\nr_out, r_in, r_bot = od / 2, bore_d / 2, od / 2 - groove_depth\nz_mid = face_w / 2\nprofile = [\n    (r_in, 0.0),\n    (r_out - rim_chamfer, 0.0),\n    (r_out, rim_chamfer),\n    (r_out, z_mid - groove_top / 2),\n    (r_bot, z_mid - groove_bottom / 2),\n    (r_bot, z_mid + groove_bottom / 2),\n    (r_out, z_mid + groove_top / 2),\n    (r_out, face_w - rim_chamfer),\n    (r_out - rim_chamfer, face_w),\n    (r_in, face_w),\n]\n# \"XZ\" workplane: local x = global X (radius), local y = global Z (axial)\nbody = cq.Workplane(\"XZ\").polyline(profile).close().revolve(360, (0, 0, 0), (0, 1, 0))\n\n# --- keyway: 4 mm wide, through the full face width ------------------------------------\nkeyway = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .center(0, key_flat / 2)\n    .rect(key_w, key_flat)\n    .extrude(face_w + 2.0)\n)\nresult = body.cut(keyway)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Simplified V-belt pulley: Ø80 x 20 mm, one trapezoidal groove (10 mm wide at the rim,\n# 6 mm deep, 4 mm flat bottom), Ø12 bore with a 4 mm keyway, 1 mm rim chamfers.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nod, face_w = 80.0, 20.0\nbore_d = 12.0\ngroove_top, groove_bottom, groove_depth = 10.0, 4.0, 6.0   # centred on the face width\nrim_chamfer = 1.0\nkey_w = 4.0          # 4 x 4 key for Ø10-12 shafts (KS B 1311 / ISO 6885 series)\nkey_flat = 7.8       # keyway flat from the bore axis: 6 + t2 1.8\n\n# --- turned body: half cross-section (radius, axial) revolved about Z ------------------\nr_out, r_in, r_bot = od / 2, bore_d / 2, od / 2 - groove_depth\nz_mid = face_w / 2\nprofile = [\n    (r_in, 0.0),\n    (r_out - rim_chamfer, 0.0),\n    (r_out, rim_chamfer),\n    (r_out, z_mid - groove_top / 2),\n    (r_bot, z_mid - groove_bottom / 2),\n    (r_bot, z_mid + groove_bottom / 2),\n    (r_out, z_mid + groove_top / 2),\n    (r_out, face_w - rim_chamfer),\n    (r_out - rim_chamfer, face_w),\n    (r_in, face_w),\n]\n# \"XZ\" workplane: local x = global X (radius), local y = global Z (axial)\nbody = cq.Workplane(\"XZ\").polyline(profile).close().revolve(360, (0, 0, 0), (0, 1, 0))\n\n# --- keyway: 4 mm wide, through the full face width ------------------------------------\nkeyway = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .center(0, key_flat / 2)\n    .rect(key_w, key_flat)\n    .extrude(face_w + 2.0)\n)\nresult = body.cut(keyway)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 7,
+      "key": "pipe_clamp",
+      "name": "Pipe clamp half",
+      "prompt": "Half pipe clamp for a Ø54 pipe, 40 mm wide along the pipe: a half-cylinder shell, inner radius 27 mm, outer radius 35 mm, cut on a split plane through the pipe axis. Two flat ears, 8 mm thick, on the split plane and on the shell's side of it, running the full 40 mm width and reaching 55 mm from the pipe axis on each side. In each ear a Ø6.6 through hole perpendicular to the split plane, centred 45 mm from the pipe axis and midway across the width.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 110.0,
+          "y": 40.086,
+          "z": 35.033,
+          "min": [
+            -55.0,
+            -20.043,
+            -0.033
+          ],
+          "max": [
+            55.0,
+            20.043,
+            35.0
+          ]
+        },
+        "volume_mm3": 43613.81,
+        "surface_area_mm2": 14102.53,
+        "solid_count": 1,
+        "face_count": 17,
+        "edge_count": 41,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 850,
+          "vertices": 423,
+          "watertight": true,
+          "mesh_volume_mm3": 43580.45,
+          "volume_delta_pct": -0.076
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/07-pipe_clamp/part.stl",
+        "step": "bench/references/parts/07-pipe_clamp/part.step",
+        "script": "bench/references/parts/07-pipe_clamp/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Half pipe clamp for a Ø54 pipe: half shell R27 / R35, 40 mm wide, two 8 mm ears on the\n# split plane reaching 55 mm from the pipe axis, a Ø6.6 bolt hole in each at 45 mm.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\ninner_r, outer_r = 27.0, 35.0    # Ø54 pipe, 8 mm wall\nwidth = 40.0                     # along the pipe (Y)\near_t, ear_reach = 8.0, 55.0     # ears lie on the split plane (Z = 0), shell side up\nbolt_d, bolt_r = 6.6, 45.0       # M6 clearance, ISO 273 medium; 45 mm from the pipe axis\n\n# pipe axis = Y, split plane = XY (Z = 0), the half shell is the Z >= 0 half\nring = cq.Workplane(\"XZ\").circle(outer_r).circle(inner_r).extrude(width / 2, both=True)\nupper = cq.Workplane(\"XY\").box(2 * outer_r + 2, width + 2, outer_r + 1,\n                               centered=(True, True, False))\nshell = ring.intersect(upper)\n\n# --- ears: from the bore edge outwards, so they never reach into the bore ----------------\nears = (\n    cq.Workplane(\"XY\")\n    .pushPoints([(-(inner_r + ear_reach) / 2, 0), ((inner_r + ear_reach) / 2, 0)])\n    .rect(ear_reach - inner_r, width)\n    .extrude(ear_t)\n)\nresult = shell.union(ears)\n\n# --- bolt holes, perpendicular to the split plane --------------------------------------\nholes = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .pushPoints([(-bolt_r, 0), (bolt_r, 0)])\n    .circle(bolt_d / 2)\n    .extrude(ear_t + 2.0)\n)\nresult = result.cut(holes)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Half pipe clamp for a Ø54 pipe: half shell R27 / R35, 40 mm wide, two 8 mm ears on the\n# split plane reaching 55 mm from the pipe axis, a Ø6.6 bolt hole in each at 45 mm.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\ninner_r, outer_r = 27.0, 35.0    # Ø54 pipe, 8 mm wall\nwidth = 40.0                     # along the pipe (Y)\near_t, ear_reach = 8.0, 55.0     # ears lie on the split plane (Z = 0), shell side up\nbolt_d, bolt_r = 6.6, 45.0       # M6 clearance, ISO 273 medium; 45 mm from the pipe axis\n\n# pipe axis = Y, split plane = XY (Z = 0), the half shell is the Z >= 0 half\nring = cq.Workplane(\"XZ\").circle(outer_r).circle(inner_r).extrude(width / 2, both=True)\nupper = cq.Workplane(\"XY\").box(2 * outer_r + 2, width + 2, outer_r + 1,\n                               centered=(True, True, False))\nshell = ring.intersect(upper)\n\n# --- ears: from the bore edge outwards, so they never reach into the bore ----------------\nears = (\n    cq.Workplane(\"XY\")\n    .pushPoints([(-(inner_r + ear_reach) / 2, 0), ((inner_r + ear_reach) / 2, 0)])\n    .rect(ear_reach - inner_r, width)\n    .extrude(ear_t)\n)\nresult = shell.union(ears)\n\n# --- bolt holes, perpendicular to the split plane --------------------------------------\nholes = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .pushPoints([(-bolt_r, 0), (bolt_r, 0)])\n    .circle(bolt_d / 2)\n    .extrude(ear_t + 2.0)\n)\nresult = result.cut(holes)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 8,
+      "key": "gear_blank",
+      "name": "Gear blank",
+      "prompt": "Gear blank, one solid: Ø60 x 8 mm web with a Ø30 hub standing 4 mm proud on one face (12 mm overall), a Ø20 bore through both, and a 6 mm wide keyway through the full length with its flat 12.8 mm from the bore axis. 1 mm x 45° chamfer on both edges of the Ø60 rim, R2 fillet where the hub meets the web.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 60.051,
+          "y": 60.07,
+          "z": 12.063,
+          "min": [
+            -30.007,
+            -30.035,
+            -0.044
+          ],
+          "max": [
+            30.044,
+            30.035,
+            12.019
+          ]
+        },
+        "volume_mm3": 21361.35,
+        "surface_area_mm2": 7404.63,
+        "solid_count": 1,
+        "face_count": 12,
+        "edge_count": 24,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 3012,
+          "vertices": 1506,
+          "watertight": true,
+          "mesh_volume_mm3": 21325.47,
+          "volume_delta_pct": -0.168
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/08-gear_blank/part.stl",
+        "step": "bench/references/parts/08-gear_blank/part.step",
+        "script": "bench/references/parts/08-gear_blank/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Gear blank: Ø60 x 8 mm web, Ø30 hub standing 4 mm proud (12 mm overall), Ø20 bore with a\n# 6 mm keyway, 1 mm chamfers on both rim edges, R2 fillet where the hub meets the web.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nod, web_t = 60.0, 8.0\nhub_d, hub_h = 30.0, 4.0\nbore_d = 20.0\nrim_chamfer = 1.0\nhub_fillet = 2.0\nkey_w = 6.0          # 6 x 6 key for Ø17-22 shafts (KS B 1311 / ISO 6885 series)\nkey_flat = 12.8      # keyway flat from the bore axis: 10 + t2 2.8\n\n# --- turned body: half cross-section (radius, axial) revolved about Z ------------------\nr_o, r_h, r_b = od / 2, hub_d / 2, bore_d / 2\ntop = web_t + hub_h\nc = rim_chamfer\nf = hub_fillet\nk = f * (1 - 2 ** -0.5)          # fillet arc midpoint offset from the corner\nbody = (\n    cq.Workplane(\"XZ\")\n    .moveTo(r_b, 0)\n    .lineTo(r_o - c, 0)\n    .lineTo(r_o, c)\n    .lineTo(r_o, web_t - c)\n    .lineTo(r_o - c, web_t)\n    .lineTo(r_h + f, web_t)\n    .threePointArc((r_h + k, web_t + k), (r_h, web_t + f))   # concave R2 at the hub root\n    .lineTo(r_h, top)\n    .lineTo(r_b, top)\n    .close()\n    .revolve(360, (0, 0, 0), (0, 1, 0))\n)\n\n# --- keyway through the full length -------------------------------------------------------\nkeyway = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .center(0, key_flat / 2)\n    .rect(key_w, key_flat)\n    .extrude(top + 2.0)\n)\nresult = body.cut(keyway)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Gear blank: Ø60 x 8 mm web, Ø30 hub standing 4 mm proud (12 mm overall), Ø20 bore with a\n# 6 mm keyway, 1 mm chamfers on both rim edges, R2 fillet where the hub meets the web.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nod, web_t = 60.0, 8.0\nhub_d, hub_h = 30.0, 4.0\nbore_d = 20.0\nrim_chamfer = 1.0\nhub_fillet = 2.0\nkey_w = 6.0          # 6 x 6 key for Ø17-22 shafts (KS B 1311 / ISO 6885 series)\nkey_flat = 12.8      # keyway flat from the bore axis: 10 + t2 2.8\n\n# --- turned body: half cross-section (radius, axial) revolved about Z ------------------\nr_o, r_h, r_b = od / 2, hub_d / 2, bore_d / 2\ntop = web_t + hub_h\nc = rim_chamfer\nf = hub_fillet\nk = f * (1 - 2 ** -0.5)          # fillet arc midpoint offset from the corner\nbody = (\n    cq.Workplane(\"XZ\")\n    .moveTo(r_b, 0)\n    .lineTo(r_o - c, 0)\n    .lineTo(r_o, c)\n    .lineTo(r_o, web_t - c)\n    .lineTo(r_o - c, web_t)\n    .lineTo(r_h + f, web_t)\n    .threePointArc((r_h + k, web_t + k), (r_h, web_t + f))   # concave R2 at the hub root\n    .lineTo(r_h, top)\n    .lineTo(r_b, top)\n    .close()\n    .revolve(360, (0, 0, 0), (0, 1, 0))\n)\n\n# --- keyway through the full length -------------------------------------------------------\nkeyway = (\n    cq.Workplane(\"XY\")\n    .workplane(offset=-1.0)\n    .center(0, key_flat / 2)\n    .rect(key_w, key_flat)\n    .extrude(top + 2.0)\n)\nresult = body.cut(keyway)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 9,
+      "key": "hinge_leaf",
+      "name": "Hinge leaf",
+      "prompt": "Hinge leaf: 60 x 30 x 3 mm plate. Along one 60 mm edge, three knuckles: Ø6 cylinders 12 mm long whose axis lies on that edge at mid-thickness, at 0-12, 24-36 and 48-60 mm along it. In the two gaps the plate is cut back so nothing lies within 3.5 mm of the knuckle axis. A Ø3 pin hole runs along the axis through all knuckles. 4x Ø3.4 through holes countersunk 90° to Ø6.4 on one face, centred 10 mm from the short edges and 8 mm and 20 mm from the long edge opposite the knuckles.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.0,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 60.007,
+          "y": 33.0,
+          "z": 6.003,
+          "min": [
+            -0.004,
+            -0.0,
+            -1.501
+          ],
+          "max": [
+            60.004,
+            33.0,
+            4.501
+          ]
+        },
+        "volume_mm3": 5438.25,
+        "surface_area_mm2": 4746.3,
+        "solid_count": 1,
+        "face_count": 25,
+        "edge_count": 65,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 3540,
+          "vertices": 1758,
+          "watertight": true,
+          "mesh_volume_mm3": 5438.1,
+          "volume_delta_pct": -0.003
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/09-hinge_leaf/part.stl",
+        "step": "bench/references/parts/09-hinge_leaf/part.step",
+        "script": "bench/references/parts/09-hinge_leaf/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Hinge leaf: 60 x 30 x 3 mm plate, three Ø6 x 12 knuckles on one long edge (gaps cut back\n# for the mating leaf), Ø3 pin hole, 4x countersunk holes for M3 flat-head screws.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nL, W, T = 60.0, 30.0, 3.0\nknuckle_d, knuckle_len = 6.0, 12.0\nknuckle_starts = (0.0, 24.0, 48.0)   # knuckles at 0-12, 24-36, 48-60; the gaps take the\ngap_starts = (12.0, 36.0)            # mating leaf's knuckles\ngap_clear_r = 3.5                    # 0.5 mm radial clearance around the mating Ø6 knuckles\npin_d = 3.0\nhole_d, csk_d, csk_angle = 3.4, 6.4, 90.0     # M3 clearance + 90° countersink\nholes = [(10.0, 8.0), (50.0, 8.0), (10.0, 20.0), (50.0, 20.0)]\n\naxis_y, axis_z = W, T / 2            # knuckle axis: along X, on the long edge, mid-thickness\n\n# --- plate: 0..60 in X, 0..30 in Y, 0..3 in Z ------------------------------------------\nplate = cq.Workplane(\"XY\").box(L, W, T, centered=False)\n\n\ndef along_x(radius: float, x0: float, length: float):\n    \"\"\"Cylinder on the knuckle axis from x0 to x0 + length.\"\"\"\n    return (cq.Workplane(\"YZ\", origin=(x0, axis_y, axis_z))\n            .circle(radius).extrude(length))\n\n\nfor x0 in gap_starts:                 # clear the plate edge where the mating knuckles turn\n    plate = plate.cut(along_x(gap_clear_r, x0, knuckle_len))\nfor x0 in knuckle_starts:\n    plate = plate.union(along_x(knuckle_d / 2, x0, knuckle_len))\nplate = plate.cut(along_x(pin_d / 2, -1.0, L + 2.0))\n\n# --- countersunk holes, countersink on the top face (Z = 3) ----------------------------\nresult = (\n    plate.copyWorkplane(cq.Workplane(\"XY\", origin=(0, 0, T)))\n    .pushPoints(holes)\n    .cskHole(hole_d, csk_d, csk_angle)\n)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Hinge leaf: 60 x 30 x 3 mm plate, three Ø6 x 12 knuckles on one long edge (gaps cut back\n# for the mating leaf), Ø3 pin hole, 4x countersunk holes for M3 flat-head screws.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nL, W, T = 60.0, 30.0, 3.0\nknuckle_d, knuckle_len = 6.0, 12.0\nknuckle_starts = (0.0, 24.0, 48.0)   # knuckles at 0-12, 24-36, 48-60; the gaps take the\ngap_starts = (12.0, 36.0)            # mating leaf's knuckles\ngap_clear_r = 3.5                    # 0.5 mm radial clearance around the mating Ø6 knuckles\npin_d = 3.0\nhole_d, csk_d, csk_angle = 3.4, 6.4, 90.0     # M3 clearance + 90° countersink\nholes = [(10.0, 8.0), (50.0, 8.0), (10.0, 20.0), (50.0, 20.0)]\n\naxis_y, axis_z = W, T / 2            # knuckle axis: along X, on the long edge, mid-thickness\n\n# --- plate: 0..60 in X, 0..30 in Y, 0..3 in Z ------------------------------------------\nplate = cq.Workplane(\"XY\").box(L, W, T, centered=False)\n\n\ndef along_x(radius: float, x0: float, length: float):\n    \"\"\"Cylinder on the knuckle axis from x0 to x0 + length.\"\"\"\n    return (cq.Workplane(\"YZ\", origin=(x0, axis_y, axis_z))\n            .circle(radius).extrude(length))\n\n\nfor x0 in gap_starts:                 # clear the plate edge where the mating knuckles turn\n    plate = plate.cut(along_x(gap_clear_r, x0, knuckle_len))\nfor x0 in knuckle_starts:\n    plate = plate.union(along_x(knuckle_d / 2, x0, knuckle_len))\nplate = plate.cut(along_x(pin_d / 2, -1.0, L + 2.0))\n\n# --- countersunk holes, countersink on the top face (Z = 3) ----------------------------\nresult = (\n    plate.copyWorkplane(cq.Workplane(\"XY\", origin=(0, 0, T)))\n    .pushPoints(holes)\n    .cskHole(hole_d, csk_d, csk_angle)\n)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    },
+    {
+      "n": 10,
+      "key": "enclosure_lid",
+      "name": "Enclosure lid",
+      "prompt": "Enclosure lid, open side down: outside 120 x 80 mm, 19 mm tall overall, R4 on the four vertical outer edges. Hollowed from the open side: a 114 x 74 mm pocket, 15 mm deep, R1 inner vertical corners (4 mm top, 3 mm walls). Four Ø7 screw bosses inside the pocket, from the top plate to the open edge, centres 5 mm from both adjacent inner walls, each with a Ø2.5 pilot hole 12 mm deep from the open end. Gasket rebate around the open edge: the pocket outline offset outwards by 1.5 mm (corner radius 2.5), 2 mm deep.",
+      "ok": true,
+      "partial": false,
+      "first_ok_attempt": 1,
+      "attempts": 1,
+      "max_attempts": 1,
+      "wall_s": 2.1,
+      "api_calls": 0,
+      "tokens": 0,
+      "output_tokens": 0,
+      "usage": {},
+      "cost_usd": 0.0,
+      "geometry": {
+        "bounding_box_mm": {
+          "x": 120.01,
+          "y": 80.01,
+          "z": 19.01,
+          "min": [
+            -60.005,
+            -40.005,
+            -0.005
+          ],
+          "max": [
+            60.005,
+            40.005,
+            19.005
+          ]
+        },
+        "volume_mm3": 56548.38,
+        "surface_area_mm2": 33971.61,
+        "solid_count": 1,
+        "face_count": 44,
+        "edge_count": 96,
+        "is_valid": true,
+        "mesh": {
+          "triangles": 2828,
+          "vertices": 1416,
+          "watertight": true,
+          "mesh_volume_mm3": 56543.54,
+          "volume_delta_pct": -0.009
+        }
+      },
+      "artifacts": {
+        "stl": "bench/references/parts/10-enclosure_lid/part.stl",
+        "step": "bench/references/parts/10-enclosure_lid/part.step",
+        "script": "bench/references/parts/10-enclosure_lid/part.py"
+      },
+      "attempts_log": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "built": true,
+          "code": "# Enclosure lid, open side down: 120 x 80 x 19 mm, R4 outer corners, 114 x 74 x 15 pocket with\n# R1 corners (4 mm top, 3 mm walls), 4x Ø7 screw bosses with Ø2.5 pilot holes, gasket rebate.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nL, W, H = 120.0, 80.0, 19.0\ntop_t, wall = 4.0, 3.0\nouter_r = 4.0\ninner_r = outer_r - wall               # R1: the wall stays 3 mm thick through the corners\nboss_d, boss_inset = 7.0, 5.0          # boss centres 5 mm from both adjacent inner walls\npilot_d, pilot_depth = 2.5, 12.0       # pilot for M3 self-tapping screws (plastics)\nrebate_w, rebate_depth = 1.5, 2.0      # gasket rebate around the open edge\n\ndepth = H - top_t                      # 15 mm pocket from the open side (Z = 0)\npl, pw = L - 2 * wall, W - 2 * wall    # 114 x 74\n\n\ndef rounded_block(length, width, height, radius, z0=0.0):\n    return (cq.Workplane(\"XY\").workplane(offset=z0)\n            .rect(length, width).extrude(height)\n            .edges(\"|Z\").fillet(radius))\n\n\nshell = rounded_block(L, W, H, outer_r)\nshell = shell.cut(rounded_block(pl, pw, depth + 1.0, inner_r, z0=-1.0))\nshell = shell.cut(rounded_block(pl + 2 * rebate_w, pw + 2 * rebate_w, rebate_depth + 1.0,\n                                inner_r + rebate_w, z0=-1.0))\n\n# --- screw bosses: from the underside of the top plate down to the open edge -------------\ncentres = [(sx * (pl / 2 - boss_inset), sy * (pw / 2 - boss_inset))\n           for sx in (-1, 1) for sy in (-1, 1)]\nbosses = cq.Workplane(\"XY\").pushPoints(centres).circle(boss_d / 2).extrude(depth)\npilots = (cq.Workplane(\"XY\").workplane(offset=-1.0)\n          .pushPoints(centres).circle(pilot_d / 2).extrude(pilot_depth + 1.0))\nresult = shell.union(bosses).cut(pilots)\n",
+          "error_type": null,
+          "error": null,
+          "traceback": null
+        }
+      ],
+      "final_text": "hand-written reference script",
+      "final_code": "# Enclosure lid, open side down: 120 x 80 x 19 mm, R4 outer corners, 114 x 74 x 15 pocket with\n# R1 corners (4 mm top, 3 mm walls), 4x Ø7 screw bosses with Ø2.5 pilot holes, gasket rebate.\n# Reference model for the benchmark (bench.py) and the catalog.\nimport cadquery as cq\n\n# --- parameters (mm) ---------------------------------------------------------------\nL, W, H = 120.0, 80.0, 19.0\ntop_t, wall = 4.0, 3.0\nouter_r = 4.0\ninner_r = outer_r - wall               # R1: the wall stays 3 mm thick through the corners\nboss_d, boss_inset = 7.0, 5.0          # boss centres 5 mm from both adjacent inner walls\npilot_d, pilot_depth = 2.5, 12.0       # pilot for M3 self-tapping screws (plastics)\nrebate_w, rebate_depth = 1.5, 2.0      # gasket rebate around the open edge\n\ndepth = H - top_t                      # 15 mm pocket from the open side (Z = 0)\npl, pw = L - 2 * wall, W - 2 * wall    # 114 x 74\n\n\ndef rounded_block(length, width, height, radius, z0=0.0):\n    return (cq.Workplane(\"XY\").workplane(offset=z0)\n            .rect(length, width).extrude(height)\n            .edges(\"|Z\").fillet(radius))\n\n\nshell = rounded_block(L, W, H, outer_r)\nshell = shell.cut(rounded_block(pl, pw, depth + 1.0, inner_r, z0=-1.0))\nshell = shell.cut(rounded_block(pl + 2 * rebate_w, pw + 2 * rebate_w, rebate_depth + 1.0,\n                                inner_r + rebate_w, z0=-1.0))\n\n# --- screw bosses: from the underside of the top plate down to the open edge -------------\ncentres = [(sx * (pl / 2 - boss_inset), sy * (pw / 2 - boss_inset))\n           for sx in (-1, 1) for sy in (-1, 1)]\nbosses = cq.Workplane(\"XY\").pushPoints(centres).circle(boss_d / 2).extrude(depth)\npilots = (cq.Workplane(\"XY\").workplane(offset=-1.0)\n          .pushPoints(centres).circle(pilot_d / 2).extrude(pilot_depth + 1.0))\nresult = shell.union(bosses).cut(pilots)\n",
+      "spec": {
+        "verdict": "match",
+        "volume_delta_pct": 0.0,
+        "area_delta_pct": 0.0,
+        "extent_delta_mm": 0.0,
+        "inertia_delta_pct": 0.0,
+        "holes_match": true,
+        "layout_match": true,
+        "features_match": true,
+        "faces_match": true,
+        "reasons": []
+      }
+    }
+  ]
+}

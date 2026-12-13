@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""agent.py — Grok-powered text/sketch → CadQuery agent with a self-correction loop.
+"""agent.py — text/sketch → CadQuery agent with a self-correction loop (Grok or Claude).
 
 One loop, three steps:
 
     prompt (+ optional hand-sketch photo)
-        └─► Grok writes a CadQuery script and calls the client tool `execute_cadquery`
+        └─► the model writes a CadQuery script and calls the client tool `execute_cadquery`
                 └─► cad_exec.py runs it locally in a subprocess
                         ├─ success → STL + STEP, bounding box, volume, single-solid/validity check
                         └─ failure → error, failing line, repair hint and traceback go back
-                                     to Grok, up to 3 repairs
+                                     to the model, up to 3 repairs
 
-Why a client-side tool: Grok stops when it wants code executed and hands the call to us,
+Why a client-side tool: the model stops when it wants code executed and hands the call to us,
 so the geometry kernel stays on the user's machine and every artifact is verifiable.
+
+Providers: xAI Grok through its OpenAI-compatible endpoint (the `openai` SDK), and Anthropic
+Claude through the Messages API (the `anthropic` SDK, see claude_backend.py). The loop below is
+the same for both; only the client, the request headers and the price table differ.
 
 Library use:
     from agent import run_agent
@@ -19,6 +23,7 @@ Library use:
         ...
 CLI:
     python agent.py "4-hole flange, OD 120, bore 40" --out outputs
+    python agent.py "4-hole flange, OD 120, bore 40" --provider anthropic
     python agent.py --demo flange            # no API key needed
 """
 
@@ -35,7 +40,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Union
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
 ROOT = Path(__file__).resolve().parent
 
@@ -53,6 +58,7 @@ def _load_dotenv() -> None:
 _load_dotenv()  # must run before the settings below and before cad_exec reads CAD_TIMEOUT_S
 
 from cad_exec import MAX_TRACEBACK_CHARS, execute_cadquery_code  # noqa: E402
+from parts import BY_KEY  # noqa: E402
 
 
 def _env(name: str, default: str = "") -> str:
@@ -78,11 +84,20 @@ def _env_optional_float(name: str) -> Optional[float]:
 # --------------------------------------------------------------------------------------
 DEFAULT_BASE_URL = _env("XAI_BASE_URL", "https://api.x.ai/v1")
 DEFAULT_MODEL = _env("XAI_MODEL", "grok-4.7")
+DEFAULT_CLAUDE_MODEL = _env("CAD_CLAUDE_MODEL", "claude-opus-5-5")
+DEFAULT_CLAUDE_MAX_TOKENS = int(_env_float("CAD_CLAUDE_MAX_TOKENS", 32000))
+CLAUDE_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")  # UI / bench menu
+PROVIDER_LABELS = {"xai": "Grok", "anthropic": "Claude"}
+PROVIDER_KEY_ENV = {"xai": "XAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 DEFAULT_MAX_REPAIRS = int(min(max(_env_float("CAD_MAX_REPAIRS", 3), 0), 6))
 # Optional sampling knobs. Unset = the model's own default. If the server rejects one,
 # the request is sent again without it (see _create_completion).
 DEFAULT_TEMPERATURE = _env_optional_float("CAD_TEMPERATURE")
-DEFAULT_REASONING_EFFORT = _env("XAI_REASONING_EFFORT") or None  # low | medium | high | xhigh
+# Effort when none is passed: XAI_REASONING_EFFORT (Grok) / CAD_CLAUDE_EFFORT (Claude), read per
+# run (see run_agent), else DEFAULT_EFFORT. Claude is pinned to "high": geometry is
+# intelligence-sensitive work, and Opus 5.5's own default is only "medium". Grok: model default.
+EFFORT_ENV = {"xai": "XAI_REASONING_EFFORT", "anthropic": "CAD_CLAUDE_EFFORT"}
+DEFAULT_EFFORT = {"xai": None, "anthropic": "high"}
 DEFAULT_REQUEST_TIMEOUT_S = _env_float("XAI_TIMEOUT_S", 600.0)  # reasoning calls can be slow
 DEFAULT_SELF_CHECK = _env("CAD_SELF_CHECK", "1").lower() not in {"0", "false", "no", "off"}
 
@@ -95,7 +110,7 @@ PRICE_OUTPUT_PER_MTOK = _env_float("XAI_PRICE_OUTPUT", 6.0)
 EXAMPLES_DIR = ROOT / "examples"
 
 SYSTEM_PROMPT = """\
-You are Grok CAD, a senior mechanical design engineer who writes CadQuery 2.x (Python).
+You are a senior mechanical design engineer who writes CadQuery 2.x (Python).
 You turn a part description, optionally with a photo of a hand sketch, into ONE parametric
 CadQuery script, run it with the `execute_cadquery` tool, and repair it from the real
 execution report until it builds and passes the geometry checks.
@@ -186,15 +201,11 @@ NUDGE = (
     "the complete script."
 )
 
+# Demo prompts are the benchmark prompts (parts.py), so demo, bench and catalog agree.
 DEMO_PRESETS: Dict[str, Dict[str, str]] = {
     "l_bracket": {
         "label": "L-bracket · 80×50×6 base, 4× M4 holes",
-        "prompt": (
-            "An L-bracket: base plate 80 x 50 x 6 mm, upright leg 54 mm tall at one end, "
-            "4x M4 clearance holes in the base (12 mm in from each end, 30 mm apart across "
-            "the width) and 2x M4 clearance holes 30 mm up the leg. 1 mm chamfer on the top "
-            "edges of the leg."
-        ),
+        "prompt": BY_KEY["l_bracket"].prompt,
         "plan": (
             "Two boxes unioned on the XZ corner, then cut with two hole patterns: a vertical "
             "pattern through the base and a horizontal one through the leg on the YZ plane. "
@@ -208,11 +219,7 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
     },
     "shaft_collar": {
         "label": "Stepped shaft collar · Ø30/Ø22, Ø12 bore",
-        "prompt": (
-            "A stepped shaft collar, 20 mm long: Ø30 for the first 12 mm, stepping down to "
-            "Ø22 for the last 8 mm, with a Ø12 bore all the way through and a 0.6 mm chamfer "
-            "on every circular edge."
-        ),
+        "prompt": BY_KEY["shaft_collar"].prompt,
         "plan": (
             "Two coaxial cylinders unioned, one Ø12 through-bore subtracted, then a 0.6 mm "
             "chamfer applied to the circular edges."
@@ -225,11 +232,7 @@ DEMO_PRESETS: Dict[str, Dict[str, str]] = {
     },
     "flange": {
         "label": "4-hole flange · OD 120, PCD 90, Ø40 bore",
-        "prompt": (
-            "A round flange: Ø120 outside, 12 mm thick plate, Ø40 centre bore, a raised hub "
-            "Ø70 x 8 mm on top, 4x Ø14 bolt holes on a 90 mm bolt circle at 45 degrees, and "
-            "0.8 mm chamfers on the circular edges."
-        ),
+        "prompt": BY_KEY["flange"].prompt,
         "plan": (
             "Plate plus hub unioned on the Z axis, a Ø40 bore cut through both, four Ø14 "
             "holes on a 90 mm bolt circle at 45/135/225/315 degrees."
@@ -327,8 +330,8 @@ def _tool_result_for_model(result: Dict[str, Any], attempt: int, max_attempts: i
 
 
 # --- usage and cost -------------------------------------------------------------------
-_USAGE_KEYS = ("prompt_tokens", "cached_tokens", "completion_tokens", "reasoning_tokens",
-               "output_tokens", "total_tokens")
+_USAGE_KEYS = ("prompt_tokens", "cached_tokens", "cache_write_tokens", "completion_tokens",
+               "reasoning_tokens", "output_tokens", "total_tokens")
 
 
 def _get(obj: Any, name: str) -> Any:
@@ -349,32 +352,72 @@ def _add_usage(acc: Dict[str, int], usage: Any) -> None:
     completion = _int(_get(usage, "completion_tokens"))
     total = _int(_get(usage, "total_tokens"))
     cached = _int(_get(_get(usage, "prompt_tokens_details") or {}, "cached_tokens"))
+    cache_write = _int(_get(usage, "cache_write_tokens"))  # Claude only: billed at 1.25x input
     reasoning = _int(_get(_get(usage, "completion_tokens_details") or {}, "reasoning_tokens"))
     # xAI reports reasoning tokens outside completion_tokens (but inside total_tokens);
     # OpenAI reports them inside. total - prompt is the billed output either way.
     output = max(total - prompt, completion) if total else completion + reasoning
     for key, value in (("prompt_tokens", prompt), ("cached_tokens", cached),
-                       ("completion_tokens", completion), ("reasoning_tokens", reasoning),
-                       ("output_tokens", output), ("total_tokens", total or prompt + output)):
+                       ("cache_write_tokens", cache_write), ("completion_tokens", completion),
+                       ("reasoning_tokens", reasoning), ("output_tokens", output),
+                       ("total_tokens", total or prompt + output)):
         acc[key] += value
 
 
-def estimate_cost_usd(usage: Dict[str, int]) -> float:
-    uncached = max(usage["prompt_tokens"] - usage["cached_tokens"], 0)
-    return round((uncached * PRICE_INPUT_PER_MTOK
-                  + usage["cached_tokens"] * PRICE_CACHED_INPUT_PER_MTOK
-                  + usage["output_tokens"] * PRICE_OUTPUT_PER_MTOK) / 1e6, 4)
+Prices = Tuple[float, float, float, float]  # USD per Mtok: input, cache write, cache read, output
+
+
+def price_table(provider: str, model: str) -> Optional[Prices]:
+    """List prices for the cost estimate; None when the model has no known price."""
+    if provider == "anthropic":
+        from claude_backend import prices_for
+        return prices_for(model)
+    return (PRICE_INPUT_PER_MTOK, PRICE_INPUT_PER_MTOK, PRICE_CACHED_INPUT_PER_MTOK,
+            PRICE_OUTPUT_PER_MTOK)
+
+
+def estimate_cost_usd(usage: Dict[str, int], prices: Optional[Prices] = None) -> float:
+    p_in, p_write, p_read, p_out = prices or price_table("xai", DEFAULT_MODEL)
+    write = usage.get("cache_write_tokens", 0)
+    uncached = max(usage["prompt_tokens"] - usage["cached_tokens"] - write, 0)
+    return round((uncached * p_in + write * p_write + usage["cached_tokens"] * p_read
+                  + usage["output_tokens"] * p_out) / 1e6, 4)
 
 
 # --- API ------------------------------------------------------------------------------
+def resolve_provider(provider: Optional[str] = None, model: Optional[str] = None) -> str:
+    """'xai' or 'anthropic': explicit choice, else CAD_PROVIDER, else the model name, else
+    whichever API key is set, else xai."""
+    name = (provider or _env("CAD_PROVIDER")).strip().lower()
+    if name in ("anthropic", "claude"):
+        return "anthropic"
+    if name in ("xai", "grok"):
+        return "xai"
+    model = (model or "").lower()
+    if model.startswith("claude"):
+        return "anthropic"
+    if model.startswith("grok"):
+        return "xai"
+    if _env("XAI_API_KEY"):
+        return "xai"
+    if _env("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    return "xai"
+
+
+def default_model(provider: str) -> str:
+    return DEFAULT_CLAUDE_MODEL if provider == "anthropic" else DEFAULT_MODEL
+
+
 @dataclass
 class AgentConfig:
     api_key: Optional[str] = None
-    model: str = DEFAULT_MODEL
-    base_url: str = DEFAULT_BASE_URL
+    model: Optional[str] = None             # None = the provider's default model
+    provider: Optional[str] = None          # "xai" | "anthropic"; None = resolve_provider()
+    base_url: Optional[str] = None          # None = the provider's default endpoint
     max_repairs: int = DEFAULT_MAX_REPAIRS
     temperature: Optional[float] = DEFAULT_TEMPERATURE
-    reasoning_effort: Optional[str] = DEFAULT_REASONING_EFFORT
+    reasoning_effort: Optional[str] = None  # None = EFFORT_ENV for the provider, else default
     request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S
     timeout_s: Optional[float] = None  # per CadQuery run; None = CAD_TIMEOUT_S or 90 s
     self_check: bool = DEFAULT_SELF_CHECK
@@ -383,21 +426,43 @@ class AgentConfig:
 
 
 def _client(config: AgentConfig):
+    if resolve_provider(config.provider, config.model) == "anthropic":
+        from claude_backend import make_client  # anthropic SDK, imported lazily
+
+        # Without a key the SDK resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an
+        # `ant auth login` profile itself.
+        return make_client(config.api_key, timeout=config.request_timeout_s,
+                           max_tokens=DEFAULT_CLAUDE_MAX_TOKENS,
+                           base_url=config.base_url or _env("CAD_CLAUDE_BASE_URL") or None)
     if not config.api_key:
         raise RuntimeError(
             "No XAI_API_KEY. Put it in .env (see .env.example) or pass --api-key / the "
-            "sidebar field. Run with --demo to try the pipeline without a key."
+            "sidebar field, or use Claude with --provider anthropic. Run with --demo to try "
+            "the pipeline without a key."
         )
     from openai import OpenAI  # imported lazily so --demo works without the SDK
 
-    return OpenAI(api_key=config.api_key, base_url=config.base_url,
+    return OpenAI(api_key=config.api_key, base_url=config.base_url or DEFAULT_BASE_URL,
                   timeout=config.request_timeout_s, max_retries=2)
 
 
-def list_models(api_key: str, base_url: str = DEFAULT_BASE_URL) -> List[str]:
+def list_models(api_key: Optional[str], base_url: Optional[str] = None,
+                provider: Optional[str] = None) -> List[str]:
     """Model ids this key can use (GET /v1/models). A cheap connection test: no tokens."""
-    client = _client(AgentConfig(api_key=api_key, base_url=base_url, request_timeout_s=20))
+    provider = resolve_provider(provider)
+    client = _client(AgentConfig(api_key=api_key or _env(PROVIDER_KEY_ENV[provider]) or None,
+                                 base_url=base_url, provider=provider, request_timeout_s=20))
     return sorted(m.id for m in client.models.list())
+
+
+def _auth_hint(provider: str, text: str) -> str:
+    low = text.lower()
+    if "401" in text or "authentication" in low or "api key" in low or "api_key" in low:
+        if provider == "anthropic":
+            return (" Set ANTHROPIC_API_KEY (in .env or the environment), or sign in once with "
+                    "`ant auth login`.")
+        return " Check XAI_API_KEY (console.x.ai)."
+    return ""
 
 
 def api_error_text(exc: Exception) -> str:
@@ -466,21 +531,28 @@ def run_agent(
 ) -> Iterator[Dict[str, Any]]:
     """Run the agent and yield events as they happen.
 
-    Event types: "assistant_text", "notice", "repair", "tool_call", "tool_result", "usage",
-    "final". The final event carries the whole result: ok, partial, code, files, geometry,
-    attempts, history (one entry per executed attempt), usage and cost.
+    Event types: "assistant_text", "reasoning", "notice", "repair", "tool_call",
+    "tool_result", "usage", "final". The final event carries the whole result: ok, partial,
+    code, files, geometry, attempts, history (one entry per executed attempt), usage and cost.
     ``image_path`` may be a path or the raw bytes of a PNG/JPEG/WEBP sketch.
     """
     cfg = config or AgentConfig(**kwargs)
-    cfg.api_key = cfg.api_key or _env("XAI_API_KEY") or None
+    cfg.provider = resolve_provider(cfg.provider, cfg.model)
+    cfg.model = cfg.model or default_model(cfg.provider)
+    cfg.api_key = cfg.api_key or _env(PROVIDER_KEY_ENV[cfg.provider]) or None
+    cfg.reasoning_effort = (cfg.reasoning_effort or _env(EFFORT_ENV[cfg.provider])
+                            or DEFAULT_EFFORT[cfg.provider])
+    label = PROVIDER_LABELS[cfg.provider]
+    prices = price_table(cfg.provider, cfg.model)
     started = time.time()
-    run_id = uuid.uuid4().hex  # x-grok-conv-id: keeps one run on one cache server
+    run_id = uuid.uuid4().hex  # x-grok-conv-id: keeps one Grok run on one cache server
     max_attempts = 1 + max(0, int(cfg.max_repairs))
     usage = dict.fromkeys(_USAGE_KEYS, 0)
     history: List[Dict[str, Any]] = []
     seen: Dict[str, Dict[str, Any]] = {}  # normalised code -> result
     state: Dict[str, Any] = {"attempts": 0, "best": None, "best_attempt": 0, "fallback": None,
-                             "last_error": None, "revisions": 0, "last_text": ""}
+                             "last_error": None, "revisions": 0, "last_text": "",
+                             "reasoning": None}
     summary_text = ""
     api_calls = 0
     dropped: set = set()
@@ -495,13 +567,14 @@ def run_agent(
         elif error or chosen:
             text = error or chosen.get("error") or "The agent stopped without a buildable model."
         elif state["last_text"]:
-            text = f"Grok replied without running a script: {state['last_text'][:600]}"
+            text = f"{label} replied without running a script: {state['last_text'][:600]}"
         else:
             text = "The agent stopped without a buildable model."
-        cost = estimate_cost_usd(usage)
+        cost = estimate_cost_usd(usage, prices or (0.0, 0.0, 0.0, 0.0))
         return {
             "type": "final", "ok": best is not None, "partial": best is None and built,
             "demo": False, "text": text, "error": None if best is not None else text,
+            "provider": cfg.provider, "reasoning_effort": cfg.reasoning_effort,
             "code": (chosen or {}).get("code"), "result": chosen,
             "geometry": chosen.get("geometry") if built else None,
             "files": chosen.get("files") if built else None,
@@ -536,7 +609,9 @@ def run_agent(
         yield {"type": "tool_result", "result": result, "attempt": n}
         history.append({k: result.get(k) for k in (
             "ok", "built", "error_type", "error", "failing_line", "hint", "problems",
-            "warnings", "duration_s", "code")} | {"attempt": n, "rationale": rationale})
+            "warnings", "duration_s", "code", "geometry")}
+            | {"attempt": n, "rationale": rationale, "reasoning": state["reasoning"]})
+        state["reasoning"] = None  # it belonged to the reply that asked for this run
         if state["best"] is not None:
             state["revisions"] += 1
         if result["ok"]:
@@ -556,6 +631,9 @@ def run_agent(
     except Exception as exc:  # noqa: BLE001 - missing key, unreadable image
         yield final_event(f"{type(exc).__name__}: {exc}")
         return
+    if prices is None:
+        yield {"type": "notice", "text": f"No list price known for `{cfg.model}`; the cost "
+                                         "estimate shows $0. Set CAD_CLAUDE_PRICE_* to fix it."}
 
     while api_calls < max_attempts + 4:
         best = state["best"]
@@ -569,8 +647,9 @@ def run_agent(
             "tools": TOOLS,
             "tool_choice": "none" if summary_only else ("required" if force_tool else "auto"),
             "parallel_tool_calls": False,
-            "extra_headers": {"x-grok-conv-id": run_id},
         }
+        if cfg.provider == "xai":
+            request["extra_headers"] = {"x-grok-conv-id": run_id}
         if cfg.temperature is not None:
             request["temperature"] = cfg.temperature
         if cfg.reasoning_effort:
@@ -583,7 +662,8 @@ def run_agent(
                 yield {"type": "notice", "text": f"Summary call failed ({api_error_text(exc)}); "
                                                  "showing the local report instead."}
                 break
-            yield final_event(api_error_text(exc))
+            error = api_error_text(exc)
+            yield final_event(error + _auth_hint(cfg.provider, error))
             return
         for name in sorted(dropped - before):
             yield {"type": "notice", "text": f"The API rejected `{name}`; sent the request "
@@ -591,14 +671,20 @@ def run_agent(
         api_calls += 1
         _add_usage(usage, getattr(response, "usage", None))
         force_tool = False
+        for note in getattr(response, "notices", None) or []:  # Claude: fallback, refusal, ...
+            yield {"type": "notice", "text": note}
 
         choices = getattr(response, "choices", None) or []
         message = choices[0].message if choices else None
         text = ((getattr(message, "content", None) or "") if message else "").strip()
         tool_calls = list(getattr(message, "tool_calls", None) or []) if message else []
+        reasoning = ((getattr(message, "reasoning", None) or "") if message else "").strip()
+        if reasoning:  # Claude's summarised thinking for this turn
+            state["reasoning"] = reasoning
+            yield {"type": "reasoning", "text": reasoning, "provider": label}
         if text:
             state["last_text"] = text
-            yield {"type": "assistant_text", "text": text}
+            yield {"type": "assistant_text", "text": text, "provider": label}
 
         if tool_calls:
             # Built by hand rather than model_dump(): OpenAI-compatible endpoints reject
@@ -685,8 +771,8 @@ def run_agent(
             if text:
                 messages.append({"role": "assistant", "content": text})
             messages.append({"role": "user", "content": NUDGE})
-            yield {"type": "notice", "text": "No tool call in the reply; asking Grok to run the "
-                                             "script."}
+            yield {"type": "notice", "text": f"No tool call in the reply; asking {label} to run "
+                                             "the script."}
             continue
         break
 
@@ -715,7 +801,7 @@ def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
         return
 
     code = script.read_text(encoding="utf-8")
-    yield {"type": "assistant_text", "demo": True,
+    yield {"type": "assistant_text", "demo": True, "provider": "Demo",
            "text": f"Replaying `examples/{preset}.py`, no API call is made.\n\n{meta['plan']}"}
     yield {"type": "tool_call", "name": "execute_cadquery", "code": code,
            "rationale": meta["plan"], "attempt": 1}
@@ -751,7 +837,11 @@ def run_demo(preset: str = "l_bracket", *, out_dir: Path | str = "outputs",
 def _print_event(event: Dict[str, Any]) -> None:
     kind = event["type"]
     if kind == "assistant_text":
-        print(f"\n[{'demo' if event.get('demo') else 'grok'}] {event['text']}\n")
+        who = "demo" if event.get("demo") else (event.get("provider") or "model").lower()
+        print(f"\n[{who}] {event['text']}\n")
+    elif kind == "reasoning":
+        summary = " ".join(event["text"].split())
+        print(f"[thinking] {summary[:400]}{'…' if len(summary) > 400 else ''}")
     elif kind == "notice":
         print(f"[note] {event['text']}")
     elif kind == "repair":
@@ -791,21 +881,28 @@ def _print_event(event: Dict[str, Any]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Grok CAD agent — text/sketch → CadQuery → STL/STEP")
+    parser = argparse.ArgumentParser(
+        description="CAD agent (Grok or Claude) — text/sketch → CadQuery → STL/STEP")
     parser.add_argument("prompt", nargs="?", help="part description")
     parser.add_argument("--image", help="hand-sketch photo (jpg/png/webp)")
     parser.add_argument("--demo", nargs="?", const="l_bracket",
                         choices=list(DEMO_PRESETS), help="run a shipped example, no API key")
     parser.add_argument("--out", default="outputs", help="output directory (default: outputs)")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"default: {DEFAULT_MODEL}")
+    parser.add_argument("--provider", default=None,
+                        choices=["xai", "grok", "anthropic", "claude"],
+                        help="xai = Grok, anthropic = Claude (default: CAD_PROVIDER, else the "
+                             "model name, else whichever API key is set)")
+    parser.add_argument("--model", default=None,
+                        help=f"default: {DEFAULT_MODEL} (Grok) / {DEFAULT_CLAUDE_MODEL} (Claude)")
     parser.add_argument("--max-repairs", type=int, default=DEFAULT_MAX_REPAIRS,
                         help=f"self-correction rounds after the first build (default: {DEFAULT_MAX_REPAIRS})")
-    parser.add_argument("--reasoning-effort", default=DEFAULT_REASONING_EFFORT,
-                        choices=["low", "medium", "high", "xhigh"],
-                        help="omit to use the model default")
+    parser.add_argument("--reasoning-effort", default=None,
+                        choices=["low", "medium", "high", "xhigh", "max"],
+                        help="omit to use the model default (max: Claude only)")
     parser.add_argument("--no-self-check", action="store_true",
                         help="skip the bounding-box self-check after the first good build")
-    parser.add_argument("--api-key", default=None, help="xAI API key (else XAI_API_KEY env)")
+    parser.add_argument("--api-key", default=None,
+                        help="API key for the provider (else XAI_API_KEY / ANTHROPIC_API_KEY)")
     parser.add_argument("--json", action="store_true", help="print the final event as JSON")
     args = parser.parse_args(argv)
 
@@ -815,7 +912,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         stream = run_agent(
             args.prompt or "",
             args.image,
-            config=AgentConfig(api_key=args.api_key, model=args.model,
+            config=AgentConfig(api_key=args.api_key, model=args.model, provider=args.provider,
                                max_repairs=args.max_repairs,
                                reasoning_effort=args.reasoning_effort,
                                self_check=DEFAULT_SELF_CHECK and not args.no_self_check,
