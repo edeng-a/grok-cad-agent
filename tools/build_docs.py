@@ -993,7 +993,10 @@ python verify.py my_part.step flange            <span class="c"># 아무 STEP이
 <p>모델이 쓴 코드는 이 컴퓨터에서 실행됩니다. 보호 장치: AST 정적 검사(허용 import는 cadquery·math·numpy, <code>open</code>·<code>exec</code>·OS·네트워크·파일 입출력 이름 차단),
 별도 하위 프로세스, 실행 시간(90 s)·메모리(4 GB)·파일 크기(512 MB)·CPU 시간 제한(Linux·macOS), Windows에서는 Job Object로 메모리 제한과 하위 프로세스 생성 금지.
 import는 정확히 cadquery·math·numpy만 되고(하위 모듈 불가), <code>match</code> 문과 <code>__</code>가 든 문자열은 거부합니다. 보안 점검에서 찾은 우회 경로 세 가지를 막고 회귀 테스트로 남겼습니다.
-웹 앱은 이 컴퓨터(localhost)에서만 열립니다. <b>컨테이너 수준의 격리는 아닙니다.</b> 여러 사람이 쓰는 서버로 공개할 때는 컨테이너 안에서 실행하세요.</p>
+웹 앱은 이 컴퓨터(localhost)에서만 열립니다. <b>컨테이너 수준의 격리는 아닙니다.</b></p>
+<p>다른 사람이 쓰도록 공개할 때는 <code>CAD_PUBLIC=1</code>을 켭니다. 서버에 API 키가 있으면 시작하지 않고(방문자가 자기 키 입력),
+모든 스크립트를 네트워크가 없는 별도 사용자 네임스페이스에서 실행하며, 접근 코드·동시 실행·시간당 실행 제한을 겁니다.
+전용 계정이나 VM, HTTPS 리버스 프록시 뒤에서 운영하고, 자세한 절차와 남는 위험은 저장소의 <code>SECURITY.md</code>를 보세요.</p>
 """, section="비용·데이터·안전")
 
     # troubleshooting --------------------------------------------------------------------

@@ -405,6 +405,46 @@ def _child_env() -> Dict[str, str]:
     return env
 
 
+_SANDBOX_PROBE: Dict[str, Any] = {}
+
+
+def sandbox_mode() -> str:
+    """CAD_SANDBOX: "unshare" runs every script in a new user and network namespace (Linux): no
+    network at all, and other processes of this user (the app holding visitors' keys) cannot
+    be read through /proc. "" or "off" runs it as a plain child process."""
+    mode = os.getenv("CAD_SANDBOX", "").strip().lower()
+    return "" if mode in ("", "0", "off", "none") else mode
+
+
+def sandbox_status() -> Tuple[bool, str]:
+    """(usable, message) for the configured sandbox; probed once per process."""
+    mode = sandbox_mode()
+    if not mode:
+        return True, "no sandbox (plain child process)"
+    if mode != "unshare":
+        return False, f"unknown CAD_SANDBOX={mode!r}; use 'unshare' or 'off'"
+    if mode not in _SANDBOX_PROBE:
+        import shutil
+        exe = shutil.which("unshare")
+        ok = False
+        if exe and os.name == "posix":
+            try:
+                ok = subprocess.run([exe, "--user", "--map-root-user", "--net", "true"],
+                                    capture_output=True, timeout=10).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                ok = False
+        _SANDBOX_PROBE[mode] = (ok, "unshare: no network, separate user namespace" if ok else
+                                "unshare is missing or user namespaces are disabled here "
+                                "(Docker's default seccomp profile blocks them)")
+    return _SANDBOX_PROBE[mode]
+
+
+def _sandbox_prefix() -> List[str]:
+    if sandbox_mode() == "unshare":
+        return ["unshare", "--user", "--map-root-user", "--net"]
+    return []
+
+
 def _new_process_group() -> Dict[str, Any]:
     if os.name == "posix":
         return {"start_new_session": True}
@@ -594,6 +634,11 @@ def execute_cadquery_code(
                 str(int(_env_number("CAD_MAX_FILE_MB", 512))), str(int(timeout_s) + 5)]
 
         timed_out, returncode = False, None
+        usable, why = sandbox_status()
+        if not usable:  # fail closed: never fall back to an unsandboxed run silently
+            return finish(error_type="SandboxUnavailable", error=why,
+                          traceback=f"SandboxUnavailable: {why}")
+        argv = _sandbox_prefix() + argv
         try:
             # Output goes to files, not pipes: a script that prints gigabytes cannot fill the
             # parent's memory, and RLIMIT_FSIZE stops it.

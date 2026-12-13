@@ -133,7 +133,7 @@ white-space:normal}.st td:empty{display:none}}
 <div class="paper"><video id="hero-v" muted loop playsinline preload="auto" poster="media/parts/flange-poster.jpg"
 aria-label="4공 플랜지 회전 영상"><source src="media/parts/flange.mp4" type="video/mp4"></video></div></div>
 
-<div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</span></div><div class="key"><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 커널 체적의 최대 차이 (mm³)</span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치 (도구 점검)</span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정 (일치 2 · 근접 3 · 불일치 4)</span></div><div class="key"><b>10/10</b><span>실제 Claude가 설명만 보고 만든 부품의 사양 일치 (첫 시도 9/10, 총 $0.41)</span></div><div class=""><b>112</b><span>자동 테스트 통과 (2026-12-13)</span></div></div></div>
+<div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</span></div><div class="key"><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 커널 체적의 최대 차이 (mm³)</span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치 (도구 점검)</span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정 (일치 2 · 근접 3 · 불일치 4)</span></div><div class="key"><b>10/10</b><span>실제 Claude가 설명만 보고 만든 부품의 사양 일치 (첫 시도 9/10, 총 $0.41)</span></div><div class=""><b>121</b><span>자동 테스트 통과 (2026-12-13)</span></div></div></div>
 
 <section id="how"><div class="w">
 <h2>실패를 근거로 스스로 고치는 루프</h2>
@@ -327,7 +327,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 <h2>결과와 한계</h2>
 <div class="cols" style="margin-top:20px">
 <div><h3>벤치마크</h3><div class="tbl"><table><tbody><tr><td>손으로 쓴 레퍼런스<br><span class='small'>도구 점검, API 없음</span></td><td>빌드 10/10 · 일치 10/10 · $0</td></tr><tr><td>Claude claude-opus-5-5 · high<br><span class='small'>2026-12-13</span></td><td>빌드 10/10 · 일치 10/10 (근접 0)<br>첫 시도 성공 9/10 · $0.41</td></tr></tbody></table></div><div class="small"><p><b>실제 실행에서 본 자기 수정: 기어 블랭크.</b> 1회차 코드의 <code>body = body.edges(cq.selectors.NearestToPointSelector((hub_d / 2, 0, web_t))).fillet(hub_r)</code>에서 <code>Standard_Failure: There are no suitable edges for chamfer or fillet</code>가 났습니다. 오류 근거를 받은 모델의 2회차 설명: “Nearest-point selector picked the hub seam line; now selecting the hub-base circle with a bounding-box BoxSelector at z=8.” — 그 뒤 사양과 일치했습니다.</p></div>
-<h3 style="margin-top:26px">테스트와 재현성</h3><p>pytest 112개 통과 (2026-12-13). GitHub Actions가 push마다 같은 테스트를 돌리고,
+<h3 style="margin-top:26px">테스트와 재현성</h3><p>pytest 121개 통과 (2026-12-13). GitHub Actions가 push마다 같은 테스트를 돌리고,
 이 페이지와 PDF의 그림·표·수치는 <code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
 <h3>내 역할</h3><p>프로젝트 기획과 방향 결정(글·스케치로 부품을 설명하면 CAD 코드가 나오는 도구, Grok에서 Claude로의 전환, ‘빌드된 것’이 아니라 ‘맞는 것’을 판정하는 검증 중심 설계), 초기 Grok 버전 제작, 내 컴퓨터에서 실제 API 벤치마크 실행과 결과 확인, AI가 만든 코드·문서의 검토와 반영 결정.</p></div>
 <div><h3>한계</h3><ul class="plain">
@@ -351,7 +351,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 <p class="small">설명서·부품 카탈로그(PDF)와 인쇄용 포트폴리오(PDF)는 <a href="https://github.com/edeng-a/grok-cad-agent">저장소</a>의 docs 폴더에 있습니다.</p></div>
 </div></div></section>
 </main>
-<footer><div class="w">rev b3f271a · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
+<footer><div class="w">rev 5b1fd85 · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
 <script>{
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero = document.getElementById('hero-v');

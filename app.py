@@ -10,6 +10,9 @@ Works in three ways:
                   used on the server only and never sent to the browser
   * DEMO        — no key at all: replays a shipped example through the real executor,
                   so a reviewer can see the whole pipeline without spending a cent
+
+CAD_PUBLIC=1 turns on public mode for a server strangers can reach (see public_mode.py):
+BYOK only, a network-less sandbox for every script, an optional access code and rate limits.
 """
 
 from __future__ import annotations
@@ -22,6 +25,9 @@ import uuid
 from pathlib import Path
 
 import streamlit as st
+
+import cad_exec
+import public_mode as pm
 
 from agent import (  # importing agent also loads .env
     CLAUDE_MODELS,
@@ -64,10 +70,37 @@ def server_key(name: str) -> str:
     return ""
 
 
-SERVER_KEYS = {provider: server_key(env) for provider, env in PROVIDER_KEY_ENV.items()}
+PUBLIC = pm.enabled()
+if PUBLIC:
+    os.environ.setdefault("CAD_SANDBOX", "unshare")
+    held = pm.server_credentials(PROVIDER_KEY_ENV.values())
+    if held:
+        st.error("Public mode will not start while this server holds credentials that a "
+                 "model-written script could read: " + ", ".join(held) + ". Remove them; "
+                 "visitors bring their own key.")
+        st.stop()
+    usable, why = cad_exec.sandbox_status()
+    if not cad_exec.sandbox_mode() or not usable:
+        st.error(f"Public mode needs a sandbox for model-written code (CAD_SANDBOX=unshare): {why}.")
+        st.stop()
+
+
+@st.cache_resource
+def _limiter() -> pm.RateLimiter:
+    return pm.RateLimiter()
+
+
+@st.cache_resource
+def _check_limiter() -> pm.RateLimiter:
+    # 'Check connection' must not turn this server into a free tester for stolen keys
+    return pm.RateLimiter(max_concurrent=4, per_session=10, per_server=120)
+
+
+SERVER_KEYS = {provider: "" if PUBLIC else server_key(env)
+               for provider, env in PROVIDER_KEY_ENV.items()}
 # `ant auth login` stores a profile the anthropic SDK finds without any key in the environment.
-CLAUDE_LOGIN = (Path.home() / ".config" / "anthropic").is_dir() or bool(
-    os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip())
+CLAUDE_LOGIN = not PUBLIC and ((Path.home() / ".config" / "anthropic").is_dir() or bool(
+    os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip()))
 if os.getenv("CAD_PROVIDER", "").strip():
     START_PROVIDER = resolve_provider()
 else:  # Claude unless only an xAI key is configured
@@ -89,6 +122,10 @@ with st.sidebar:
     )
 
     typed_key = ""
+    access_code = ""
+    if PUBLIC and pm.needs_access_code():
+        access_code = st.text_input("Access code", type="password",
+                                    help="Ask the person who runs this server.")
     provider = START_PROVIDER
     model = default_model(provider)
     max_repairs = min(DEFAULT_MAX_REPAIRS, MAX_REPAIRS_UI)
@@ -125,6 +162,15 @@ with st.sidebar:
             help="Type any model id. 'Check connection' lists the ids your key can use.",
         )
         if st.button("Check connection", width="stretch"):
+            if PUBLIC:
+                allowed, why = ((False, "Enter the access code first.")
+                                if not pm.access_ok(access_code)
+                                else _check_limiter().acquire(
+                                    st.session_state.setdefault("sid", uuid.uuid4().hex)))
+                if not allowed:
+                    st.error(why)
+                    st.stop()
+                _check_limiter().release()
             try:
                 st.session_state[f"models_{provider}"] = list_models(
                     typed_key or server or None, provider=provider)
@@ -140,7 +186,8 @@ with st.sidebar:
             else:
                 st.warning(f"Connected, but `{model}` is not in this key's model list.")
         max_repairs = st.slider(
-            "Self-correction rounds", 0, MAX_REPAIRS_UI, max_repairs,
+            "Self-correction rounds", 0, pm.MAX_REPAIRS_PUBLIC if PUBLIC else MAX_REPAIRS_UI,
+            min(max_repairs, pm.MAX_REPAIRS_PUBLIC) if PUBLIC else max_repairs,
             help="How many times the agent may repair a failing script before giving up.",
         )
         if provider == "anthropic":
@@ -247,18 +294,40 @@ def log_line(event: dict) -> str:
     return ""
 
 
+def _run_dir() -> Path:
+    return OUTPUT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+
+
+slot = False
+if run_now and PUBLIC:
+    if not pm.access_ok(access_code):
+        st.error("Enter the access code in the sidebar first.")
+        st.stop()
+    if len(prompt) > pm.MAX_PROMPT_CHARS:
+        st.error(f"Keep the description under {pm.MAX_PROMPT_CHARS} characters.")
+        st.stop()
+    pm.clean_outputs(OUTPUT_ROOT)
+    sid = st.session_state.setdefault("sid", uuid.uuid4().hex)
+    slot, why = _limiter().acquire(sid)
+    if not slot:
+        st.warning(why)
+        st.stop()
+
 if run_now:
     api_key = typed_key or SERVER_KEYS[provider] or None
     if demo_mode:
-        stream = run_demo(st.session_state.get("demo_preset", "l_bracket"),
-                          out_dir=OUTPUT_ROOT / "demo")
+        stream = run_demo(st.session_state.get("demo_preset", "l_bracket"), out_dir=_run_dir())
     elif not api_key and not (provider == "anthropic" and CLAUDE_LOGIN):
         who = "an Anthropic API key (or run `ant auth login`)" if provider == "anthropic" \
             else "an xAI API key"
+        if slot:
+            _limiter().release()
         st.error(f"Add {who} in the sidebar, or switch on **Demo mode** to try the "
                  "pipeline without one.")
         st.stop()
     elif not prompt.strip() and sketch is None:
+        if slot:
+            _limiter().release()
         st.warning("Describe the part or upload a sketch first.")
         st.stop()
     else:
@@ -268,7 +337,7 @@ if run_now:
             model=model or default_model(provider),
             max_repairs=max_repairs,
             reasoning_effort=reasoning_effort,
-            out_dir=OUTPUT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}",
+            out_dir=_run_dir(),
         )
         stream = run_agent(prompt, sketch.getvalue() if sketch is not None else None,
                            config=cfg)
@@ -287,8 +356,15 @@ if run_now:
                 final = event
     except Exception as exc:  # noqa: BLE001
         status.update(label="Crashed", state="error")
-        st.exception(exc)
+        if PUBLIC:  # no server paths or library internals for strangers
+            st.error(f"The run failed: {exc}" if isinstance(exc, ValueError)
+                     else f"The run failed ({type(exc).__name__}).")
+        else:
+            st.exception(exc)
         st.stop()
+    finally:
+        if slot:
+            _limiter().release()
 
     if final is None:
         status.update(label="No result", state="error")
