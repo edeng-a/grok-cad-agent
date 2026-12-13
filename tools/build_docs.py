@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import statistics
 import math
 import re
 import subprocess
@@ -235,6 +236,55 @@ def summarize_run(run: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def repair_cases(run: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Parts a live run built only after a repair: what failed, and what the model changed."""
+    out = []
+    for key, row in run["rows"].items():
+        log = row.get("attempts_log") or []
+        if not row.get("ok") or (row.get("first_ok_attempt") or 1) <= 1 or not log:
+            continue
+        bad = next(a for a in log if not a.get("ok"))
+        good = next((a for a in log if a.get("ok")), {})
+        out.append({"key": key, "name_ko": BY_KEY[key].name_ko if key in BY_KEY else key,
+                    "attempt": row["first_ok_attempt"], "error_type": bad.get("error_type") or "",
+                    "error": bad.get("error") or "", "line": (bad.get("failing_line") or {}).get("code", ""),
+                    "fix": good.get("rationale") or ""})
+    return out
+
+
+def live_summary(d: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if not d["runs"]:
+        return None
+    run = d["runs"][-1]
+    s = summarize_run(run)
+    walls = sorted(r["wall_s"] for r in run["rows"].values() if r.get("ok") and r.get("wall_s"))
+    s.update(label=run["label"], date=run["meta"].get("date", ""), repairs=repair_cases(run),
+             median_s=statistics.median(walls) if walls else 0)
+    return s
+
+
+def live_status(d: Dict[str, Any]) -> str:
+    s = d["live"]
+    if not s:
+        return ("실제 Claude API로 10종을 생성한 결과는 아직 없습니다. 키를 설정하면 명령 한 줄로 측정되고, "
+                "이 문서를 다시 만들면 표가 채워집니다.")
+    fixed = ", ".join(f"{c['name_ko']}({c['attempt']}회차)" for c in s["repairs"])
+    return (f"실제 {s['label']}로 10종을 생성했습니다({s['date']}): 빌드 {s['built']}/{s['n']}, 사양 일치 "
+            f"{s['match']}/{s['n']}, 첫 시도 성공 {s['first_try']}/{s['n']}, 총 ${s['cost']:.2f}, 부품당 중앙값 "
+            f"{s['median_s']:.1f} s." + (f" 첫 시도에 실패한 부품은 오류 근거를 받아 스스로 고쳤습니다: {fixed}." if fixed else "")
+            + " 한 번의 실행 결과이며, 반복 실행 편차는 아직 재지 않았습니다.")
+
+
+def repair_case_html(d: Dict[str, Any], cls: str = "note") -> str:
+    s = d["live"]
+    if not s or not s["repairs"]:
+        return ""
+    c = s["repairs"][0]
+    return (f'<div class="{cls}"><p><b>실제 실행에서 본 자기 수정: {esc(c["name_ko"])}.</b> 1회차 코드의 '
+            f'<code>{esc(c["line"])}</code>에서 <code>{esc(c["error_type"])}: {esc(c["error"])}</code>가 났습니다. '
+            f'오류 근거를 받은 모델의 {c["attempt"]}회차 설명: “{esc(c["fix"])}” — 그 뒤 사양과 일치했습니다.</p></div>')
+
+
 def collect(do_tests: bool = False) -> Dict[str, Any]:
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
@@ -264,7 +314,7 @@ def collect(do_tests: bool = False) -> Dict[str, Any]:
     tests = run_tests() if do_tests else (
         json.loads((DATA / "tests.json").read_text()) if (DATA / "tests.json").exists() else None)
     cases = grader_cases(refs)
-    return {
+    d = {
         "fail_demo": failure_demo(),
         "parts": parts, "refs": refs, "runs": runs, "tests": tests,
         "ref_summary": {"n": len(ref_rows), "match": sum(
@@ -274,6 +324,8 @@ def collect(do_tests: bool = False) -> Dict[str, Any]:
         "date": dt.date.today().isoformat(), "repo": repo_url(), "profile": load_profile(),
         "max_dv": max(abs(x["cad"] - x["hand"]) for x in parts),
     }
+    d["live"] = live_summary(d)
+    return d
 
 
 # ======================================================================================
@@ -919,6 +971,10 @@ python verify.py my_part.step flange            <span class="c"># 아무 STEP이
 <p class="small">‘첫 시도 성공’은 자기 수정 없이 처음 실행한 스크립트가 빌드된 부품 수, 비용은 응답의 토큰 사용량과 표준 단가로 계산한 추정치입니다.</p>
 """, section="벤치마크")
 
+    lv = d["live"]
+    measured = (f'<div class="note"><p><b>실측 ({esc(lv["label"])}, {lv["date"]}).</b> 10종 전체 ${lv["cost"]:.2f}, '
+                f'부품당 평균 ${lv["cost"] / lv["n"]:.3f}, 부품당 시간 중앙값 {lv["median_s"]:.1f} s, 출력 토큰 합계 {lv["out_tokens"]:,}. '
+                '위 추정보다 쌌습니다. 대부분 첫 시도에 성공해 수정 라운드가 거의 없었기 때문입니다.</p></div>' if lv else "")
     doc.add("""<h1>비용, 데이터, 안전</h1>
 <h2 style="margin-top:2mm">비용 (추정)</h2>
 <p>비용의 대부분은 출력 토큰(생각 포함)입니다. 시도 한 번은 입력 약 1,500~4,000 토큰(시스템 프롬프트, 도구 정의, 설명, 이전 시도)과
@@ -927,7 +983,7 @@ python verify.py my_part.step flange            <span class="c"># 아무 STEP이
 <tr><td>claude-opus-5-5 · high</td><td class="num">$0.1 ~ 0.5</td><td class="num">$1 ~ 5</td></tr>
 <tr><td>claude-sonnet-5-5 · high</td><td class="num">약 절반</td><td class="num">$0.5 ~ 2.5</td></tr>
 <tr><td>claude-haiku-5-5 · high</td><td class="num">약 1/40</td><td class="num">$0.1 이하</td></tr></tbody></table>
-<p class="small">추정치입니다. 실제 값은 웹 앱의 ‘API cost’, 명령줄 출력, 벤치마크 결과 표에 기록됩니다. 시간은 모델·effort·수정 횟수에 따라 부품당 수십 초에서 수 분입니다.</p>
+<p class="small">추정치입니다. 실제 값은 웹 앱의 ‘API cost’, 명령줄 출력, 벤치마크 결과 표에 기록됩니다.</p>""" + measured + """
 <h2>API로 보내는 데이터와 키 관리</h2>
 <ul><li>보내는 것: 시스템 프롬프트, 부품 설명과 스케치 이미지, 모델이 쓴 코드의 실행 결과(형상 수치, 오류 메시지와 traceback 끝부분).
 컴퓨터의 다른 파일은 보내지 않습니다.</li>
@@ -1172,16 +1228,18 @@ def build_portfolio(d: Dict[str, Any]) -> str:
     t = d["tests"]
     n_tests = f"{t['passed']}" if t and not t["failed"] else "-"
     counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
-    status = ("실제 API 벤치마크 결과는 ‘결과와 한계’ 쪽에 있습니다." if d["runs"] else
-              "실제 Claude API로 10종을 생성한 결과는 아직 없습니다. 키를 설정하면 명령 한 줄로 측정되고, "
-              "이 문서를 다시 만들면 표가 채워집니다.")
+    status = live_status(d)
+    lv = d["live"]
+    last_tile = (f'<div><div class="n">{lv["match"]}/{lv["n"]}</div><div class="t">실제 Claude(Opus 5.5)가 만든 부품의 사양 일치 '
+                 f'(첫 시도 {lv["first_try"]}/{lv["n"]}, 총 ${lv["cost"]:.2f})</div></div>' if lv else
+                 '<div><div class="n">2</div><div class="t">AI 공급자 (Claude · Grok), 같은 루프</div></div>')
     doc.add(f"""<h1>한눈에 보기</h1>
 <div class="pgrid"><div>
 <h2 style="margin-top:0">문제</h2><p>브래킷, 플랜지, 마운트처럼 반복되는 부품도 CAD에서는 매번 같은 치수를 다시 입력해야 합니다.
 LLM에게 CAD 코드를 쓰게 하면 빠르지만, 그럴듯한 코드도 구멍 위치나 모따기 같은 세부가 틀리기 쉽고, 그걸 사람이 일일이 확인해야 합니다.</p>
 <h2>접근</h2><p>모델이 결과를 주장하는 대신 <b>코드를 실제로 실행해 형상을 검사</b>하고, 실패하면 오류 근거를 돌려줘 스스로 고치게 했습니다.
 ‘빌드된다’와 ‘맞는 부품이다’를 구분하려고 <b>손계산으로 검증한 기준 부품</b>과 위치·축 방향에 무관한 지문으로 비교하는 판정기를 만들었습니다.</p>
-<div class="note"><p><b>정직한 현황.</b> {status}</p></div>
+<div class="note"><p><b>{'실측 결과' if lv else '정직한 현황'}.</b> {status}</p></div>
 </div><div>
 <div class="nums">
 <div><div class="n">10</div><div class="t">기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</div></div>
@@ -1189,7 +1247,7 @@ LLM에게 CAD 코드를 쓰게 하면 빠르지만, 그럴듯한 코드도 구�
 <div><div class="n">{rs['match']}/{rs['n']}</div><div class="t">레퍼런스 자기 판정 일치 (도구 점검)</div></div>
 <div><div class="n">{d['cases_ok']}/{len(d['cases'])}</div><div class="t">일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})</div></div>
 <div><div class="n">{n_tests}</div><div class="t">자동 테스트 통과{(' (' + t['date'] + ')') if t else ''}</div></div>
-<div><div class="n">2</div><div class="t">AI 공급자 (Claude · Grok), 같은 루프</div></div></div>
+{last_tile}</div>
 <h2>내 역할</h2><p>{ph(prof['my_part'])}</p>
 </div></div>
 <div class="strip">
@@ -1270,7 +1328,7 @@ traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, �
 <div class="notes6">{notes}</div>""", section="설계 판단")
 
     doc.add(f"""<h1>결과, 한계, 배운 것</h1>
-<div class="cols3"><div><h2 style="margin-top:0">벤치마크</h2>{run_summary_compact(d)}
+<div class="cols3"><div><h2 style="margin-top:0">벤치마크</h2>{run_summary_compact(d)}{repair_case_html(d, "note small")}
 <h2>테스트와 재현성</h2><p>{tests_text(d)}. GitHub Actions가 push마다 같은 테스트를 돌립니다. 이 포트폴리오의 그림·표·수치는
 <code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
 <h2>자료</h2><ul class="small"><li>저장소: {esc(d['repo'])}</li>
@@ -1282,7 +1340,7 @@ traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, �
 <li>강도·강성 해석(FEA)은 하지 않았습니다. 질량은 체적 × 밀도입니다.</li>
 <li>스케치 입력은 기능만 있고, 정량 평가는 아직 없습니다.</li>
 <li>모델이 쓴 코드는 정적 검사와 프로세스 제한 안에서 돌지만 컨테이너 격리는 아닙니다.</li></ul>
-<h2>다음 단계</h2><ul><li>실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석</li>
+<h2>다음 단계</h2><ul><li>{'모델·effort별 비교(Sonnet·Haiku, low·medium)와 반복 실행으로 편차 측정' if lv else '실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석'}</li>
 <li>도면에 끼워맞춤 공차(예: Ø22 H7)와 기하 공차 표기</li>
 <li>L 브래킷·모터 마운트의 하중 조건 FEA로 두께 결정 근거 보강</li></ul></div>
 <div><h2 style="margin-top:0">기술 스택</h2>

@@ -270,7 +270,7 @@ _REPAIR_HINTS: List[Tuple["re.Pattern[str]", str]] = [(re.compile(p, re.I), h) f
      "The kernel could not build a fillet, chamfer, shell or boolean. The radius/length is "
      "usually >= the smallest face or wall next to the edge: halve it, select fewer edges "
      "('|Z', '>Z', '%CIRCLE' instead of .edges()), and apply fillets/chamfers last."),
-    (r"requires that edges be selected|No edges|empty selection",
+    (r"requires that edges be selected|No edges|empty selection|no suitable edges",
      "The selector matched nothing. '|Z' = edges parallel to Z, '>Z' = top-most, '<Z' = bottom-"
      "most, '%CIRCLE' = circular edges. Select from a known face first: .faces('>Z').edges()."),
     (r"No pending wires|No pending edges",
