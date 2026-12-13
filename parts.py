@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Tuple
+from typing import Callable, Dict, List, Tuple
 
 ROOT = Path(__file__).resolve().parent
 EXAMPLES = ROOT / "examples"
@@ -74,85 +74,118 @@ def rounded_rect(length: float, width: float, r: float) -> float:
 
 
 # --------------------------------------------------------------------------------------
-# the ten parts
+# the ten parts: each returns its hand calculation as (term, mm³) rows; the volume is the sum
 # --------------------------------------------------------------------------------------
-def _l_bracket() -> float:
-    prism = 80 * 50 * 6 + 6 * 50 * (54 - 6)
-    holes = 6 * cyl(2.25, 6)
+Terms = List[Tuple[str, float]]
+
+
+def _l_bracket() -> Terms:
     c = 1.0
-    chamfer = c * c / 2 * 2 * (6 + 50) - 4 * c ** 3 / 3  # four edge wedges minus corner overlaps
-    return prism - holes - chamfer
+    return [
+        ("베이스 판 80 × 50 × 6", 80 * 50 * 6),
+        ("다리 (베이스 위) 6 × 50 × 48", 6 * 50 * 48),
+        ("구멍 6 × Ø4.5 × 6", -6 * cyl(2.25, 6)),
+        ("다리 윗면 C1 모따기: 쐐기 ½c² × 둘레 112 − 모서리 4 × ⅓c³",
+         -(c * c / 2 * 2 * (6 + 50) - 4 * c ** 3 / 3)),
+    ]
 
 
-def _shaft_collar() -> float:
+def _shaft_collar() -> Terms:
     c = 0.6
-    body = cyl(15, 12) + cyl(11, 8) - cyl(6, 20)
-    removed = (chamfer_outer(15, c) * 2      # bottom rim, step rim
-               + chamfer_outer(11, c)        # top rim
-               + chamfer_hole(6, c) * 2)     # both bore mouths
-    added = 2 * PI * (11 + c / 3) * c * c / 2  # inside corner of the step
-    return body - removed + added
+    return [
+        ("Ø30 × 12 + Ø22 × 8", cyl(15, 12) + cyl(11, 8)),
+        ("보어 Ø12 × 20", -cyl(6, 20)),
+        ("C0.6 바깥 모서리 3곳 (R15, R15, R11), Pappus",
+         -(2 * chamfer_outer(15, c) + chamfer_outer(11, c))),
+        ("C0.6 보어 입구 2곳 (R6), Pappus", -2 * chamfer_hole(6, c)),
+        ("C0.6 단차 안쪽 모서리 (R11, 살 추가)", 2 * PI * (11 + c / 3) * c * c / 2),
+    ]
 
 
-def _flange() -> float:
+def _flange() -> Terms:
     c = 0.8
-    body = cyl(60, 12) + cyl(35, 8) - cyl(20, 20) - 4 * cyl(7, 12)
-    removed = (chamfer_outer(60, c) * 2 + chamfer_outer(35, c)
-               + chamfer_hole(20, c) * 2 + chamfer_hole(7, c) * 8)
-    added = 2 * PI * (35 + c / 3) * c * c / 2  # hub root
-    return body - removed + added
+    return [
+        ("판 Ø120 × 12 + 허브 Ø70 × 8", cyl(60, 12) + cyl(35, 8)),
+        ("보어 Ø40 × 20", -cyl(20, 20)),
+        ("볼트 구멍 4 × Ø14 × 12", -4 * cyl(7, 12)),
+        ("C0.8 바깥 모서리 (R60 × 2, R35)", -(2 * chamfer_outer(60, c) + chamfer_outer(35, c))),
+        ("C0.8 구멍 입구 (R20 × 2, R7 × 8)", -(2 * chamfer_hole(20, c) + 8 * chamfer_hole(7, c))),
+        ("C0.8 허브 뿌리 (R35, 살 추가)", 2 * PI * (35 + c / 3) * c * c / 2),
+    ]
 
 
-def _motor_mount() -> float:
+def _motor_mount() -> Terms:
     t = 8.0
-    plate = rounded_rect(100, 70, 2) * t
-    return plate - cyl(11, t) - 4 * cyl(1.7, t) - 4 * cyl(2.25, t)
+    return [
+        ("판 100 × 70 × 8, 모서리 R2 4곳 (− (4 − π)·R² · t)", rounded_rect(100, 70, 2) * t),
+        ("파일럿 구멍 Ø22", -cyl(11, t)),
+        ("모터 나사 구멍 4 × Ø3.4", -4 * cyl(1.7, t)),
+        ("고정 구멍 4 × Ø4.5", -4 * cyl(2.25, t)),
+    ]
 
 
-def _bearing_block() -> float:
-    return (60 * 30 * 20 - cyl(11, 7) - cyl(8, 13) - 2 * cyl(3.3, 20)
-            - chamfer_hole(11, 1.0))
+def _bearing_block() -> Terms:
+    return [
+        ("블록 60 × 30 × 20", 60 * 30 * 20),
+        ("베어링 시트 Ø22 × 7", -cyl(11, 7)),
+        ("릴리프 구멍 Ø16 × 13", -cyl(8, 13)),
+        ("볼트 구멍 2 × Ø6.6 × 20", -2 * cyl(3.3, 20)),
+        ("시트 입구 C1 (R11), Pappus", -chamfer_hole(11, 1.0)),
+    ]
 
 
-def _vbelt_pulley() -> float:
-    # groove: trapezoid 4 wide at r = 34, 10 wide at r = 40; centroid from the inner side
-    h, b_in, b_out = 6.0, 4.0, 10.0
+def _vbelt_pulley() -> Terms:
+    h, b_in, b_out = 6.0, 4.0, 10.0   # groove: 4 wide at r = 34, 10 wide at r = 40
     area = (b_in + b_out) / 2 * h
     r_c = 34 + h * (b_in + 2 * b_out) / (3 * (b_in + b_out))
-    groove = 2 * PI * r_c * area
-    return (cyl(40, 20) - cyl(6, 20) - keyway(6, 4, 7.8, 20)
-            - 2 * chamfer_outer(40, 1.0) - groove)
+    return [
+        ("원판 Ø80 × 20", cyl(40, 20)),
+        ("보어 Ø12 × 20", -cyl(6, 20)),
+        ("키홈 4 × (7.8 − 원호), 원형 활꼴 적분", -keyway(6, 4, 7.8, 20)),
+        ("림 C1 2곳 (R40), Pappus", -2 * chamfer_outer(40, 1.0)),
+        (f"사다리꼴 홈 42 mm² × 2π × 도심 R{r_c:.3f}, Pappus", -2 * PI * r_c * area),
+    ]
 
 
-def _pipe_clamp() -> float:
-    shell = PI / 2 * (35 ** 2 - 27 ** 2) * 40
-    # an ear is the block 27 <= x <= 55, 0 <= z <= 8 minus the part already inside R35
-    inside = (strip(35, 8) / 2) - 27 * 8  # ∫0..8 √(35² − z²) dz − 27·8
-    ear = ((55 - 27) * 8 - inside) * 40 - cyl(3.3, 8)
-    return shell + 2 * ear
+def _pipe_clamp() -> Terms:
+    inside = strip(35, 8) / 2 - 27 * 8   # ∫0..8 √(35² − z²) dz − 27·8: ear already inside R35
+    return [
+        ("반원통 셸 ½π(35² − 27²) × 40", PI / 2 * (35 ** 2 - 27 ** 2) * 40),
+        ("귀 2 × (28 × 8 − 셸과 겹친 부분) × 40", 2 * ((55 - 27) * 8 - inside) * 40),
+        ("볼트 구멍 2 × Ø6.6 × 8", -2 * cyl(3.3, 8)),
+    ]
 
 
-def _gear_blank() -> float:
-    return (cyl(30, 8) + cyl(15, 4) - cyl(10, 12) - keyway(10, 6, 12.8, 12)
-            - 2 * chamfer_outer(30, 1.0) + fillet_root(15, 2.0))
+def _gear_blank() -> Terms:
+    return [
+        ("웹 Ø60 × 8 + 허브 Ø30 × 4", cyl(30, 8) + cyl(15, 4)),
+        ("보어 Ø20 × 12", -cyl(10, 12)),
+        ("키홈 6 × (12.8 − 원호) × 12", -keyway(10, 6, 12.8, 12)),
+        ("림 C1 2곳 (R30), Pappus", -2 * chamfer_outer(30, 1.0)),
+        ("허브 뿌리 R2 필렛 (살 추가), Pappus", fillet_root(15, 2.0)),
+    ]
 
 
-def _hinge_leaf() -> float:
-    plate = 60 * 30 * 3
-    gaps = strip(3.5, 1.5) * 24                       # plate cut back around the mating knuckles
-    knuckles = (cyl(3, 36) - strip(3, 1.5) * 36)      # minus the part inside the plate
-    pin = cyl(1.5, 36)
+def _hinge_leaf() -> Terms:
     csk_extra = PI * 1.5 / 3 * (3.2 ** 2 + 3.2 * 1.7 + 1.7 ** 2) - cyl(1.7, 1.5)
-    holes = 4 * (cyl(1.7, 3) + csk_extra)
-    return plate - gaps + knuckles - pin - holes
+    return [
+        ("판 60 × 30 × 3", 60 * 30 * 3),
+        ("틈 구간 판 절삭 (R3.5 안쪽) × 24", -strip(3.5, 1.5) * 24),
+        ("너클 3 × Ø6 × 12 (판과 겹친 부분 제외)", cyl(3, 36) - strip(3, 1.5) * 36),
+        ("핀 구멍 Ø3 × 36", -cyl(1.5, 36)),
+        ("접시 구멍 4 × (Ø3.4 × 3 + 90° 원뿔대)", -4 * (cyl(1.7, 3) + csk_extra)),
+    ]
 
 
-def _enclosure_lid() -> float:
-    outer = rounded_rect(120, 80, 4) * 19
-    pocket = rounded_rect(114, 74, 1) * 15
-    rebate = (rounded_rect(117, 77, 2.5) - rounded_rect(114, 74, 1)) * 2
-    bosses = 4 * cyl(3.5, 15) - 4 * cyl(1.25, 12)
-    return outer - pocket - rebate + bosses
+def _enclosure_lid() -> Terms:
+    return [
+        ("외형 120 × 80 × 19, R4", rounded_rect(120, 80, 4) * 19),
+        ("포켓 114 × 74 × 15, R1", -rounded_rect(114, 74, 1) * 15),
+        ("가스켓 단 1.5 × 2 (R2.5 윤곽 − 포켓 윤곽)",
+         -(rounded_rect(117, 77, 2.5) - rounded_rect(114, 74, 1)) * 2),
+        ("보스 4 × Ø7 × 15", 4 * cyl(3.5, 15)),
+        ("파일럿 구멍 4 × Ø2.5 × 12", -4 * cyl(1.25, 12)),
+    ]
 
 
 @dataclass(frozen=True)
@@ -162,7 +195,7 @@ class Part:
     name_ko: str
     prompt: str
     bbox: Tuple[float, float, float]   # nominal extents, sorted large → small for comparison
-    volume_fn: Callable[[], float]
+    terms_fn: Callable[[], "Terms"]   # hand calculation, (term, mm³) rows
     material: str
     process: str                  # how it would be made (catalog)
     notes_ko: str                 # design notes (catalog)
@@ -172,8 +205,12 @@ class Part:
         return EXAMPLES / f"{self.key}.py"
 
     @property
+    def terms(self) -> "Terms":
+        return self.terms_fn()
+
+    @property
     def volume(self) -> float:
-        return self.volume_fn()
+        return sum(v for _, v in self.terms_fn())
 
     @property
     def mass_g(self) -> float:

@@ -19,6 +19,8 @@ env/
 outputs/*
 !outputs/.gitkeep
 bench/*/parts/
+media/build/
+tools/render3d/node_modules/
 bench/.reference/
 *.log
 

@@ -1,0 +1,9 @@
+{
+  "name": "cad-agent-render3d",
+  "private": true,
+  "description": "three.js product renders and turntables for the CAD agent's parts (headless Chromium via the preinstalled Playwright)",
+  "license": "MIT",
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}
