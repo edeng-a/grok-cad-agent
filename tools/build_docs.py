@@ -280,9 +280,10 @@ def repair_case_html(d: Dict[str, Any], cls: str = "note") -> str:
     if not s or not s["repairs"]:
         return ""
     c = s["repairs"][0]
-    return (f'<div class="{cls}"><p><b>실제 실행에서 본 자기 수정: {esc(c["name_ko"])}.</b> 1회차 코드의 '
-            f'<code>{esc(c["line"])}</code>에서 <code>{esc(c["error_type"])}: {esc(c["error"])}</code>가 났습니다. '
-            f'오류 근거를 받은 모델의 {c["attempt"]}회차 설명: “{esc(c["fix"])}” — 그 뒤 사양과 일치했습니다.</p></div>')
+    return (f'<div class="{cls}"><p><b>실제 실행에서 본 자기 수정: {esc(c["name_ko"])}</b></p>'
+            f'<pre class="mini"><span class="c"># 1회차에서 실패한 줄</span>\n{esc(c["line"])}\n'
+            f'<span class="c"># → {esc(c["error_type"])}: {esc(c["error"])}</span></pre>'
+            f'<p>오류 근거를 받은 모델의 {c["attempt"]}회차 설명: “{esc(c["fix"])}” — 그 뒤 사양과 일치했습니다.</p></div>')
 
 
 def collect(do_tests: bool = False) -> Dict[str, Any]:
@@ -417,16 +418,17 @@ def live_cell(row: Optional[Dict[str, Any]]) -> str:
 def live_line(label: str, row: Optional[Dict[str, Any]]) -> str:
     if not row:
         return f"{esc(label)}: {chip(None, '실행 전')}"
-    bits = [f"{row.get('attempts', '-')}회 시도"]
-    if row.get("first_ok_attempt"):
-        bits.append(f"{row['first_ok_attempt']}회차 첫 성공")
+    first = row.get("first_ok_attempt")
+    bits = (["첫 시도 성공"] if first == 1 else
+            [f"{first}회차 성공"] if first else [f"{row.get('attempts', '-')}회 시도"])
     if row.get("wall_s") is not None:
         bits.append(f"{row['wall_s']:.0f} s")
     if row.get("output_tokens"):
         bits.append(f"출력 {row['output_tokens']:,} 토큰")
     if row.get("cost_usd") is not None:
         bits.append(f"${row['cost_usd']:.3f}")
-    return f"{esc(label)}: {live_cell(row)} " + esc(" · ".join(bits))
+    return (f"{live_cell(row)} {esc(label)}<br><span class='small'>" + esc(" · ".join(bits))
+            + "</span>")
 
 
 def tests_text(d: Dict[str, Any]) -> str:
@@ -471,6 +473,8 @@ h1{font-size:20pt;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:
 h2{font-size:11.6pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm}
 h3{font-size:9.6pt;font-weight:700;margin:3.5mm 0 1.2mm}
 p{margin:0 0 2.2mm}
+p,li,figcaption,td,.t,.lead,.small{text-wrap:pretty}
+h1,h2,h3{text-wrap:balance}
 ul,ol{margin:0 0 2.5mm;padding-left:5mm}
 li{margin:0 0 1.2mm}
 .lead{font-size:10.6pt;color:var(--ink2);line-height:1.62;margin:0 0 5mm}
@@ -480,6 +484,7 @@ code{font-family:var(--mono);font-size:.86em;background:var(--paper2);padding:.1
 pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--paper2);color:var(--ink);padding:2.6mm 3.4mm;
 margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 pre .c{color:var(--ink3)}
+pre.mini{font-size:6.8pt;line-height:1.5;padding:1.8mm 2.4mm;margin:1.2mm 0 1.6mm}
 table{border-collapse:collapse;width:100%;font-size:8.2pt;line-height:1.45;margin:0 0 3mm}
 th{font-weight:700;color:var(--ink);text-align:left;background:var(--paper2);border-bottom:.3mm solid var(--rule);
 padding:1.2mm 1.8mm 1mm;font-size:7.6pt;white-space:nowrap}
@@ -504,7 +509,7 @@ figcaption{font-size:7.6pt;color:var(--ink3);margin-top:1.4mm;line-height:1.45}
 .rnd img{display:block;max-width:100%;max-height:100%;mix-blend-mode:multiply}
 .note{border-top:.3mm solid var(--rule);border-bottom:.3mm solid var(--rule);padding:2.6mm 0;margin:0 0 3mm}
 .note p:last-child,.note ul:last-child{margin-bottom:0}
-.ph{background:#fff4c2;padding:0 .8mm;border-radius:.6mm}
+.ph{text-decoration:underline dashed .3mm;text-underline-offset:1mm;text-decoration-color:var(--orange-ink)}
 .missing{display:flex;align-items:center;justify-content:center;border:.5pt dashed var(--rule);
 color:var(--ink3);font-size:8pt;min-height:30mm}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
@@ -556,44 +561,44 @@ def flow_svg() -> str:
            'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '
            'fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" '
            'markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 '
-           'L0,10 z" fill="#d9480f"/></marker></defs>',
+           'L0,10 z" fill="#b84300"/></marker></defs>',
            '<g font-family="Pretendard, sans-serif" fill="currentColor">']
     for (title, lines), x in zip(boxes, xs):
-        out.append(f'<rect x="{x}" y="{y0}" width="{bw}" height="{bh}" rx="3" fill="#fff" '
+        out.append(f'<rect x="{x}" y="{y0}" width="{bw}" height="{bh}" fill="#fff" '
                    'stroke="currentColor" stroke-width="1.4"/>')
         out.append(f'<text x="{x + bw / 2}" y="{y0 + 30}" font-size="15" font-weight="700" '
                    f'text-anchor="middle">{title}</text>')
         for j, line in enumerate(lines):
             out.append(f'<text x="{x + bw / 2}" y="{y0 + 52 + j * 17}" font-size="12" '
-                       f'text-anchor="middle" fill="#3a444f">{line}</text>')
+                       f'text-anchor="middle" fill="#3a3e44">{line}</text>')
     for i, label in enumerate(["요청", "코드", "형상", "통과"]):
         x1, x2, yy = xs[i] + bw, xs[i + 1], y0 + bh / 2
         out.append(f'<line x1="{x1 + 2}" y1="{yy}" x2="{x2 - 3}" y2="{yy}" stroke="currentColor" '
                    'stroke-width="1.4" marker-end="url(#ah)"/>')
         out.append(f'<text x="{(x1 + x2) / 2}" y="{yy - 7}" font-size="11.5" text-anchor="middle" '
-                   f'fill="#69737e">{label}</text>')
+                   f'fill="#595e65">{label}</text>')
     yb, xm, xr, xc = y0 + bh, xs[1] + bw / 2, xs[2] + bw / 2, xs[3] + bw / 2
     out.append(f'<path d="M{xr} {yb + 2} V{yb + 26} M{xc} {yb + 2} V{yb + 26} H{xm} V{yb + 4}" '
-               'fill="none" stroke="#d9480f" stroke-width="1.8" marker-end="url(#aha)"/>')
+               'fill="none" stroke="#b84300" stroke-width="1.8" marker-end="url(#aha)"/>')
     out.append(f'<text x="{(xm + xc) / 2}" y="{yb + 44}" font-size="12.5" text-anchor="middle" '
-               'fill="#d9480f" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 '
+               'fill="#b84300" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 '
                '(기본 3회)</text>')
     out.append(f'<path d="M{xc} {y0 - 2} V{y0 - 24} H{xm} V{y0 - 4}" fill="none" '
                'stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#ah)"/>')
     out.append(f'<text x="{(xm + xc) / 2}" y="{y0 - 30}" font-size="12" text-anchor="middle" '
-               'fill="#3a444f">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>')
+               'fill="#3a3e44">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>')
     yl = 212
     lane = [(xs[2], "레퍼런스 10종", ["손계산 = CAD 체적"]),
             (xs[3], "지문 비교", ["체적 · 면적 · 관성 · 외형", "구멍 · 배치 · 특징 치수"]),
             (xs[4], "판정", ["match · near · differs"])]
     for x, title, lines in lane:
-        out.append(f'<rect x="{x}" y="{yl}" width="{bw}" height="72" rx="3" fill="#f2f4f6" '
+        out.append(f'<rect x="{x}" y="{yl}" width="{bw}" height="72" fill="#f0f0ec" '
                    'stroke="currentColor" stroke-width="1"/>')
         out.append(f'<text x="{x + bw / 2}" y="{yl + 26}" font-size="14" font-weight="700" '
                    f'text-anchor="middle">{title}</text>')
         for j, line in enumerate(lines):
             out.append(f'<text x="{x + bw / 2}" y="{yl + 46 + j * 16}" font-size="11.5" '
-                       f'text-anchor="middle" fill="#3a444f">{line}</text>')
+                       f'text-anchor="middle" fill="#3a3e44">{line}</text>')
     yy = yl + 36
     for a, b in ((xs[2], xs[3]), (xs[3], xs[4])):
         out.append(f'<line x1="{a + bw + 2}" y1="{yy}" x2="{b - 3}" y2="{yy}" '
@@ -602,10 +607,10 @@ def flow_svg() -> str:
     out.append(f'<path d="M{xo} {yb + 2} V{yl - 22} H{xs[3] + bw / 2} V{yl - 3}" fill="none" '
                'stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>')
     out.append(f'<text x="{xo - 8}" y="{yl - 28}" font-size="11.5" text-anchor="end" '
-               'fill="#69737e">모델이 만든 STEP</text>')
+               'fill="#595e65">모델이 만든 STEP</text>')
     out.append(f'<text x="{xs[0]}" y="{yl + 22}" font-size="13" font-weight="700">벤치마크 채점</text>')
-    out.append(f'<text x="{xs[0]}" y="{yl + 42}" font-size="11.5" fill="#3a444f">bench.py · verify.py</text>')
-    out.append(f'<text x="{xs[0]}" y="{yl + 60}" font-size="11.5" fill="#3a444f">10개 프롬프트, 위치·축 방향 무관</text>')
+    out.append(f'<text x="{xs[0]}" y="{yl + 42}" font-size="11.5" fill="#3a3e44">bench.py · verify.py</text>')
+    out.append(f'<text x="{xs[0]}" y="{yl + 60}" font-size="11.5" fill="#3a3e44">10개 프롬프트, 위치·축 방향 무관</text>')
     out.append("</g></svg>")
     return "\n".join(out)
 
@@ -615,27 +620,27 @@ def pappus_svg() -> str:
     return """<svg class="fig" viewBox="0 0 560 232" role="img" aria-label="바깥 모서리 모따기로 깎인
 삼각형 단면의 도심은 회전축에서 r − c/3 떨어져 있어, 깎인 링의 체적은 2π (r − c/3) 곱하기 ½c²이다">
 <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-<line x1="0" y1="0" x2="0" y2="6" stroke="#d9480f" stroke-width="1.3"/></pattern>
+<line x1="0" y1="0" x2="0" y2="6" stroke="#b84300" stroke-width="1.3"/></pattern>
 <marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
 orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
-orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor" font-size="13">
 <line x1="20" y1="200" x2="540" y2="200" stroke="currentColor" stroke-width="1" stroke-dasharray="16 4 2 4"/>
-<text x="24" y="220" fill="#69737e">회전축</text>
-<path d="M60 200 V50 H370 L420 100 V200" fill="#f2f4f6" stroke="currentColor" stroke-width="1.6"/>
-<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#d9480f" stroke-width="1.4"/>
-<circle cx="403.3" cy="66.7" r="3.6" fill="#d9480f"/>
+<text x="24" y="220" fill="#595e65">회전축</text>
+<path d="M60 200 V50 H370 L420 100 V200" fill="#f0f0ec" stroke="currentColor" stroke-width="1.6"/>
+<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#b84300" stroke-width="1.4"/>
+<circle cx="403.3" cy="66.7" r="3.6" fill="#b84300"/>
 <text x="395" y="41" text-anchor="middle">c</text>
 <text x="428" y="80">c</text>
 <line x1="100" y1="198" x2="100" y2="52" stroke="currentColor" stroke-width="1" marker-start="url(#pa)" marker-end="url(#pa)"/>
 <text x="108" y="132">r</text>
-<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#d9480f" stroke-width=".8" stroke-dasharray="3 3"/>
-<line x1="485" y1="198" x2="485" y2="69" stroke="#d9480f" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
-<text x="492" y="138" fill="#d9480f" font-weight="600">r − c/3</text>
+<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#b84300" stroke-width=".8" stroke-dasharray="3 3"/>
+<line x1="485" y1="198" x2="485" y2="69" stroke="#b84300" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
+<text x="492" y="138" fill="#b84300" font-weight="600">r − c/3</text>
 <text x="150" y="98" font-weight="700">깎인 단면  A = ½ c²</text>
 <text x="150" y="122">도심이 한 바퀴 도는 길이 = 2π (r − c/3)</text>
-<text x="150" y="154" font-weight="700" fill="#d9480f">V = 2π (r − c/3) · ½ c²</text>
+<text x="150" y="154" font-weight="700" fill="#b84300">V = 2π (r − c/3) · ½ c²</text>
 </g></svg>"""
 
 
@@ -660,7 +665,7 @@ def criteria_table() -> str:
 def grader_table(d: Dict[str, Any]) -> str:
     rows = "".join(
         f"<tr><td class='nw'>{esc(BY_KEY[c['key']].name_ko)}</td><td>{esc(c['what'])}</td>"
-        f"<td>{chip(c['verdict'])}</td><td class='small'>{esc(reason_ko(c))}</td></tr>"
+        f"<td>{chip(c['verdict'])}</td><td style='color:var(--ink3)'>{esc(reason_ko(c))}</td></tr>"
         for c in d["cases"])
     return ("<table><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th>"
             "<th>판정 근거</th></tr></thead><tbody>" + rows + "</tbody></table>")
@@ -759,7 +764,7 @@ CATALOG_CSS = r"""
 .cover h1{font-size:46pt;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0}
 .cover .sub{font-size:17pt;font-weight:500;margin:2.5mm 0 8mm;color:var(--on-dark-m)}
 .cover .lead{max-width:150mm;color:var(--on-dark)}
-.cover .hero{position:absolute;left:0;right:0;top:112mm;height:122mm;background:var(--paper2)}
+.cover .hero{position:absolute;left:8mm;right:8mm;top:112mm;height:122mm;background:var(--paper2)}
 .cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(.96);mix-blend-mode:multiply}
 .cover .facts{position:absolute;left:20mm;bottom:18mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm;color:var(--on-dark-m)}
 .cover .facts li{margin-bottom:1.3mm}
@@ -768,7 +773,7 @@ CATALOG_CSS = r"""
 .part .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:3mm}
 .part .top h1{margin:0;font-size:19pt}
 .part .top .no{font:500 8.5pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-bottom:.5mm}
-.part .top .en{color:var(--ink3);margin-left:2.4mm;font-weight:500}
+.part .top .en{font:500 8.4pt var(--sans);letter-spacing:0;color:var(--ink3);margin-left:2.4mm}
 .part .chips{display:flex;gap:1.4mm;flex-wrap:nowrap;flex-shrink:0}
 .part .rowa{display:grid;grid-template-columns:76mm 1fr;gap:6mm;height:54mm;margin-bottom:2mm}
 .part .rowa .rnd{height:54mm}
@@ -1067,7 +1072,7 @@ def catalog_pages(doc: Doc, d: Dict[str, Any]) -> None:
             f"<tr><td class='k'>라이브</td><td>{chip(None, '실행 전')} <span class='small'>API 키 설정 후</span><br>"
             f"<code class='nw'>python bench.py --provider anthropic --only {p.key}</code></td></tr>")
         top_live = live_cell(x["live"][-1][1]) if x["live"] else chip(None, "라이브 실행 전")
-        doc.add(f"""<div class="top"><div><div class="no">No. {x['n']}<span class="en">{esc(p.name)} · {p.key}</span></div><h1>{p.name_ko}</h1></div>
+        doc.add(f"""<div class="top"><div><div class="no">No. {x['n']:02d}<span class="en">{esc(p.name)}</span></div><h1>{p.name_ko}</h1></div>
 <div class="chips">{chip('match', '손계산 = CAD')}{chip(ref_v, '레퍼런스 ' + (ref_v or '-'))}{top_live}</div></div>
 <div class="rowa">{render(p.key, p.name_ko + " 렌더링", 1.12)}
 <table><tbody>
@@ -1160,12 +1165,11 @@ body{font-size:10pt}
 .pcover .kicker{font-size:10pt;color:var(--on-dark-m);font-weight:600;margin-bottom:4mm}
 .pcover h1{font-size:31pt;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin:0 0 7mm}
 .pcover .lead{font-size:11pt;color:var(--on-dark)}
-.pcover .r{position:absolute;left:146mm;right:0;top:0;height:150mm;background:var(--paper2)}
+.pcover .r{position:absolute;left:148.5mm;right:8mm;top:8mm;height:142mm;background:var(--paper2)}
 .pcover .r img{width:100%;height:100%;object-fit:contain;transform:scale(.92);mix-blend-mode:multiply}
-.pcover .cap{color:var(--ink3)!important;position:absolute;right:22mm;top:146mm;font-size:8pt;color:var(--ink3);text-align:right}
-.pcover .who{position:absolute;left:22mm;bottom:20mm;font-size:10pt;line-height:1.7;color:var(--on-dark-m);z-index:2}
+.pcover .cap{position:absolute;right:14mm;top:143mm;font-size:7.6pt;color:var(--ink3);text-align:right;z-index:2}
+.pcover .who{position:absolute;left:22mm;bottom:13mm;font-size:10pt;line-height:1.7;color:var(--on-dark-m);z-index:2}
 .pcover .who b{color:var(--on-dark)}
-.pcover .who .ph{color:var(--ink)}
 .pcover .who b{font-size:14pt}
 .pcover .tblock{width:104mm;background:var(--graphite);color:var(--on-dark)}
 .pcover .tblock td{border-color:#4a4e55}.pcover .tblock .k{color:var(--on-dark-m)}
@@ -1173,15 +1177,19 @@ body{font-size:10pt}
 .nums .n{font:600 24pt/1.05 var(--mono);letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
 .nums>div:last-child .n{color:var(--orange-ink)}
 .nums .t{font-size:8.4pt;color:var(--ink2);margin-top:1mm;line-height:1.45}
+.nums .t .d{display:block;font-size:7.6pt;color:var(--ink3);margin-top:.5mm}
+.nums .t .d.m{font:500 7.2pt var(--mono);letter-spacing:.02em}
 .pgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:12mm}
-.strip{display:grid;grid-template-columns:1.25fr 5mm 1.1fr 5mm .9fr 5mm 1.1fr;align-items:center;gap:2mm;
+.strip{display:grid;grid-template-columns:1.2fr 5mm 1.05fr 5mm 1fr 5mm 1.15fr;align-items:start;gap:2mm;
 margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
-.strip .ar{text-align:center;color:var(--ink);font-size:13pt;font-weight:700}
-.strip h3{margin:0 0 1.2mm;font-size:8.4pt}
-.strip .prompt{font-size:7pt;line-height:1.45;background:var(--paper2);padding:2mm 2.4mm;margin:0;color:var(--ink2)}
-.strip pre{font-size:6.6pt;margin:0;padding:2mm 2.4mm;line-height:1.45}
-.strip .rnd{height:40mm}
-.strip .dwgs{display:block;width:100%;border:.4pt solid var(--rule)}
+.strip .ar{text-align:center;color:var(--ink3);font-size:12pt;line-height:1;padding-top:24.5mm}
+.strip h3{margin:0 0 1.6mm;font-size:8.4pt;height:4.4mm;white-space:nowrap}
+.strip .box{height:42mm;overflow:hidden}
+.strip .prompt{font-size:7pt;line-height:1.5;background:var(--paper2);padding:2.4mm 2.6mm;margin:0;color:var(--ink2)}
+.strip pre{font-size:6.6pt;margin:0;padding:2.4mm 2.6mm;line-height:1.5}
+.strip .rnd{height:42mm}
+.strip .dwgbox{background:#fff;border:.4pt solid var(--rule);display:flex;align-items:center;justify-content:center}
+.strip .dwgs{display:block;max-width:100%;max-height:100%}
 .gal{display:grid;grid-template-columns:repeat(5,1fr);gap:5mm 6mm}
 .gal figure{margin:0}
 .gal .rnd{height:48mm}
@@ -1199,10 +1207,17 @@ margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
 .arch .dec h3{margin:0 0 .8mm}
 .arch .dec p{font-size:8.2pt;line-height:1.5;margin:0 0 2.6mm;color:var(--ink2)}
 .arch .fail{display:grid;grid-template-columns:.62fr 1fr;gap:3mm}
+.arch .fail>div{display:flex;flex-direction:column}.arch .fail pre{flex:1}
 .arch pre{font-size:6.5pt;line-height:1.45;margin:0;padding:2mm 2.6mm}
 .arch .fail .k{font-size:7.2pt;color:var(--ink3);margin-bottom:.8mm}
 .fp li{margin-bottom:.9mm}
-.cols3{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:9mm}
+.pap{margin-top:4mm;border-top:.4pt solid var(--rule);padding-top:3.5mm;align-items:start}
+.pap figure{margin:0}.pap svg{max-height:50mm;width:auto;max-width:100%}
+.eqs td:nth-child(2){white-space:nowrap}
+.eqs td:last-child{color:var(--ink3);white-space:nowrap;text-align:right}
+.cols3{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:9mm;font-size:9pt}
+.cols3 ul.small{font-size:inherit;color:inherit}
+.cols3 .note p{font-size:8.2pt;line-height:1.55}
 .stack{display:flex;flex-wrap:wrap;gap:1.6mm;margin-bottom:2mm}
 .stack span{font-size:8.2pt;border:.3mm solid var(--rule);padding:.4mm 1.8mm}
 """
@@ -1226,8 +1241,8 @@ DESIGN_NOTES = [
 def flange_code_excerpt() -> str:
     lines = BY_KEY["flange"].script.read_text(encoding="utf-8").splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith("plate_od"))
-    return "\n".join(lines[start:start + 9] + ["", "plate = cq.Workplane(\"XY\").circle(plate_od / 2)",
-                                                "    .extrude(plate_thk)", "..."])
+    return "\n".join(lines[start:start + 5] + ["...", "", "plate = (cq.Workplane(\"XY\")",
+                                                "    .circle(plate_od / 2)", "    .extrude(plate_thk))", "..."])
 
 
 def build_portfolio(d: Dict[str, Any]) -> str:
@@ -1257,8 +1272,8 @@ def build_portfolio(d: Dict[str, Any]) -> str:
     counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
     status = live_status(d)
     lv = d["live"]
-    last_tile = (f'<div><div class="n">{lv["match"]}/{lv["n"]}</div><div class="t">실제 Claude(Opus 5.5)가 만든 부품의 사양 일치 '
-                 f'(첫 시도 {lv["first_try"]}/{lv["n"]}, 총 ${lv["cost"]:.2f})</div></div>' if lv else
+    last_tile = (f'<div><div class="n">{lv["match"]}/{lv["n"]}</div><div class="t">실제 Claude가 만든 부품의 사양 일치'
+                 f'<span class="d">첫 시도 {lv["first_try"]}/{lv["n"]} · 총 ${lv["cost"]:.2f} · Opus 5.5</span></div></div>' if lv else
                  '<div><div class="n">2</div><div class="t">AI 공급자 (Claude · Grok), 같은 루프</div></div>')
     doc.add(f"""<h1>한눈에 보기</h1>
 <div class="pgrid"><div>
@@ -1269,25 +1284,25 @@ LLM에게 CAD 코드를 쓰게 하면 빠르지만, 그럴듯한 코드도 구�
 <div class="note"><p><b>{'실측 결과' if lv else '정직한 현황'}.</b> {status}</p></div>
 </div><div>
 <div class="nums">
-<div><div class="n">10</div><div class="t">기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</div></div>
-<div><div class="n">&lt;&#8202;{bound}</div><div class="t">손계산과 CAD 커널 체적의 최대 차이 (mm³)</div></div>
-<div><div class="n">{rs['match']}/{rs['n']}</div><div class="t">레퍼런스 자기 판정 일치 (도구 점검)</div></div>
-<div><div class="n">{d['cases_ok']}/{len(d['cases'])}</div><div class="t">일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})</div></div>
-<div><div class="n">{n_tests}</div><div class="t">자동 테스트 통과{(' (' + t['date'] + ')') if t else ''}</div></div>
+<div><div class="n">10</div><div class="t">기준 부품<span class="d">프롬프트·레퍼런스 코드·손계산이 서로 맞음</span></div></div>
+<div><div class="n">&lt;&#8202;{bound}</div><div class="t">손계산과 CAD 체적의 최대 차이<span class="d">단위 mm³, 10종 전체</span></div></div>
+<div><div class="n">{rs['match']}/{rs['n']}</div><div class="t">레퍼런스 자기 판정 일치<span class="d">판정 도구 점검</span></div></div>
+<div><div class="n">{d['cases_ok']}/{len(d['cases'])}</div><div class="t">일부러 틀린 부품을 의도대로 판정<span class="d">일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']}</span></div></div>
+<div><div class="n">{n_tests}</div><div class="t">자동 테스트 통과{('<span class="d m">' + t['date'] + '</span>') if t else ''}</div></div>
 {last_tile}</div>
 <h2>내 역할</h2><p>{ph(prof['my_part'])}</p>
 </div></div>
 <div class="strip">
-<div><h3>입력: 부품 설명</h3><p class="prompt">{esc(flange.prompt)}</p></div><div class="ar">→</div>
-<div><h3>CadQuery 스크립트 (발췌)</h3><pre>{esc(flange_code_excerpt())}</pre></div><div class="ar">→</div>
-<div><h3>형상 (STEP)</h3>{render("flange", "플랜지", 1.15)}</div><div class="ar">→</div>
-<div><h3>도면 (자동 생성)</h3>{drawing("flange", "플랜지 도면", "dwgs", prefer="png")}</div></div>
+<div><h3>① 입력: 부품 설명</h3><p class="prompt box">{esc(flange.prompt)}</p></div><div class="ar">→</div>
+<div><h3>② CadQuery 스크립트 (발췌)</h3><pre class="box">{esc(flange_code_excerpt())}</pre></div><div class="ar">→</div>
+<div><h3>③ 형상 (STEP)</h3>{render("flange", "플랜지", 1.15)}</div><div class="ar">→</div>
+<div><h3>④ 도면 (자동 생성)</h3><div class="box dwgbox">{drawing("flange", "플랜지 도면", "dwgs", prefer="png")}</div></div></div>
 <p class="small" style="margin-top:2mm">예: 4공 플랜지. 스크립트는 벤치마크 채점용으로 손으로 쓴 레퍼런스입니다. 모델이 쓴 스크립트도 같은 경로로 실행·검사·채점됩니다.</p>
-""", section="한눈에 보기")
+""", section="개요")
 
     fd = d["fail_demo"]
     doc.add(f"""<h1>구조와 설계 결정</h1>
-<figure style="width:90%;margin:0 auto 2.5mm">{flow_svg()}<figcaption>에이전트 루프(위)와 벤치마크 채점(아래). 주황색 경로가 핵심: 실패는 근거와 함께 모델에게 돌아갑니다.</figcaption></figure>
+<figure style="margin:0 0 3mm"><div style="width:90%;margin:0 auto">{flow_svg()}</div><figcaption>에이전트 루프(위)와 벤치마크 채점(아래). 주황색 경로가 핵심: 실패는 근거와 함께 모델에게 돌아갑니다.</figcaption></figure>
 <div class="arch"><div class="dec">
 <h3>코드로 만드는 CAD</h3><p>메쉬가 아니라 CadQuery 스크립트를 생성합니다. 치수가 변수로 남아 수정·재사용이 쉽고, STEP(B-rep)으로 상용 CAD에서 이어 작업합니다.</p>
 <h3>실행해서 확인</h3><p>스크립트는 별도 프로세스에서 실행됩니다. 커널 예외, 솔리드 2개, 무효 BRep은 모두 실패로 처리해 모델에게 돌려줍니다.</p>
@@ -1304,10 +1319,17 @@ traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, �
     doc.add(f"""<h1>검증 ① 손계산 = CAD</h1>
 <p class="lead">기준 부품이 틀리면 채점도 틀립니다. 그래서 레퍼런스마다 CAD 커널과 독립적인 손계산을 붙였습니다.
 모따기·필렛 링은 Pappus 정리로, 키홈과 귀(ear)는 원의 띠 적분으로 계산합니다. 10종 모두 부동소수점 오차 수준에서 일치합니다.</p>
-<div class="pgrid"><div>{verification_table(d)}
-<figure style="margin-top:4mm">{pappus_svg()}<figcaption>Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이. 모따기 링 하나가 식 한 줄입니다.</figcaption></figure></div>
+<div class="pgrid"><div><h3 style="margin-top:0">10종 전체: 손계산과 CAD 커널</h3>{verification_table(d)}</div>
 <div><h3 style="margin-top:0">예: 4공 플랜지의 항별 계산</h3>{terms_table(fl)}
 <p class="small">허브 뿌리의 모따기는 오목한 구석을 채우므로 체적이 늘어납니다(+). 항 하나가 빠지거나 부호가 틀리면 테스트(허용 0.02 mm³)가 실패합니다.</p></div></div>
+<div class="pgrid pap"><figure>{pappus_svg()}<figcaption>Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이.</figcaption></figure>
+<div><h3 style="margin-top:0">곡면 세부는 식 네 개로 닫힙니다</h3><table class="eqs"><tbody>
+<tr><td>바깥 모서리 모따기 c</td><td>2π (r − c/3) · ½c²</td><td>제거</td></tr>
+<tr><td>구멍 입구 모따기 c</td><td>2π (r + c/3) · ½c²</td><td>제거</td></tr>
+<tr><td>축 뿌리 필렛 f</td><td>2π (r + 0.2234 f) · (1 − π/4) f²</td><td>추가</td></tr>
+<tr><td>키홈 · 귀 (원 조각)</td><td>∫ √(r² − t²) dt (닫힌 식)</td><td>제거·추가</td></tr></tbody></table>
+<p class="small">필렛 단면의 도심은 각 벽에서 f (10 − 3π) / (12 − 3π) ≈ 0.2234 f 떨어져 있습니다. 식은 <code>parts.py</code>에 그대로 있고,
+테스트가 10종 모두 CAD 커널 체적과 맞춰 봅니다.</p></div></div>
 """, section="검증")
 
     doc.add(f"""<h1>검증 ② 빌드되는 것 ≠ 맞는 것</h1>
@@ -1334,7 +1356,7 @@ traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, �
 각 부품의 회전 영상은 <code>docs/media/parts/*.mp4</code>에 있습니다.</p>
 <div class="gal">{gal}</div>""", section="부품")
 
-    doc.add(f"""<h1>도면</h1>
+    doc.add(f"""<h1>자동 생성 3각법 도면</h1>
 <div class="dwgpage"><div>{drawing('bearing_block', '608 베어링 블록 도면', 'main')}</div>
 <div><p class="lead" style="font-size:10pt;margin-bottom:3mm">같은 BRep에서 은선 제거 투영으로 만든 3각법 도면입니다.</p>
 <ul><li>정면·평면·우측면도 + 등각도, 숨은선은 파선</li>

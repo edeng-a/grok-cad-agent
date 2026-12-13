@@ -55,6 +55,8 @@ section.t code{background:var(--bg)}
 pre{font-size:13px;line-height:1.55;background:var(--tint);color:var(--ink);padding:14px 16px;margin:0;
 overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 section.t pre{background:var(--bg)}
+pre .c{color:var(--ink3)}pre.mini{font-size:12.5px;padding:10px 12px;margin:8px 0 10px}
+p,li,figcaption,td,.lead,.small,.figs span{text-wrap:pretty}h1,h2,h3{text-wrap:balance}
 .paper{background:#fff;color:#14181d;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
 .paper svg{display:block;width:100%;height:auto;color:#14181d}
 .paper svg *{font-family:var(--sans)}
@@ -62,7 +64,9 @@ section.t pre{background:var(--bg)}
 .heroband{background:var(--graphite);color:#f2f2ef}
 .heroband h1:before{content:"";display:block;width:64px;height:8px;background:var(--orange);margin-bottom:28px}
 .heroband .lead{color:#c9ccd0}.heroband .who{color:#a3a8af}
-.heroband .paper{box-shadow:none;background:#fff}
+.heroband .paper{box-shadow:none}
+.hero .paper,.gal .paper,.steps .rp{background:var(--paper2)}
+.hero .paper video,.gal .paper video,.steps .rp img{mix-blend-mode:multiply}
 .heroband .btn{background:transparent;color:#f2f2ef;border-color:#5b6068}
 .heroband .btn.main{background:#f2f2ef;color:#16181b;border-color:#f2f2ef}
 .hero{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);gap:44px;align-items:center;padding:56px 20px 64px}
@@ -80,6 +84,8 @@ text-decoration:none;border:1px solid var(--rule);color:var(--ink);background:va
 font-variant-numeric:tabular-nums}
 .figs .key b{color:var(--accent)}
 .figs span{display:block;margin-top:10px;font-size:14.5px;color:var(--ink2);line-height:1.5}
+.figs i{display:block;font-style:normal;font-size:13px;color:var(--ink3);margin-top:3px}
+.figs i.m{font:500 12.5px var(--mono)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:34px 44px;align-items:start}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px;margin-top:30px}
 .steps h3{font-size:15.5px;color:var(--ink2);margin-bottom:8px}
@@ -123,6 +129,8 @@ min-height:44px;padding:0 16px;cursor:pointer}
 .notes .paper{aspect-ratio:4/3;margin-bottom:14px;background:var(--paper2)}
 .notes .paper img{width:100%;height:100%;object-fit:contain;transform:scale(1.18);mix-blend-mode:multiply}
 .notes p{color:var(--ink2);font-size:15.5px;margin:0}
+.cols.c3{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.c3 .tbl{margin-bottom:14px}.c3 .tbl td{font-size:14px}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .stack span{font-size:14px;border:1px solid var(--rule);padding:3px 10px;background:var(--bg)}
 ul.plain{padding-left:20px;margin:0}
@@ -134,7 +142,7 @@ section{padding:52px 0}}
 border-bottom:1px solid var(--rule)}.st td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}
 .st td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--ink3);
 white-space:normal}.st td:empty{display:none}}
-@media(min-width:900px){.tabs{flex-wrap:wrap}}
+@media(min-width:900px){.tabs{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}.tabs button{padding:0 10px}}
 .flow{overflow-x:auto}.flow svg{min-width:720px}.pap svg{min-width:500px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 """
@@ -228,18 +236,21 @@ def build_web(d: Dict[str, Any]) -> str:
 
     counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
     figs = [
-        (str(len(d["parts"])), "기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음", ""),
-        (f"&lt;&#8202;{bound}", "손계산과 CAD 커널 체적의 최대 차이 (mm³)", ""),
-        (f"{rs['match']}/{rs['n']}", "레퍼런스 자기 판정 일치 (도구 점검)", ""),
-        (f"{d['cases_ok']}/{len(d['cases'])}",
-         f"일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})", ""),
-    ] + ([(f"{d['live']['match']}/{d['live']['n']}",
-           f"실제 Claude가 설명만 보고 만든 부품의 사양 일치 (첫 시도 {d['live']['first_try']}/{d['live']['n']}, 총 ${d['live']['cost']:.2f})", "key")]
+        (str(len(d["parts"])), "기준 부품", "프롬프트·레퍼런스 코드·손계산이 서로 맞음", ""),
+        (f"&lt;&#8202;{bound}", "손계산과 CAD 체적의 최대 차이", "단위 mm³, 10종 전체", ""),
+        (f"{rs['match']}/{rs['n']}", "레퍼런스 자기 판정 일치", "판정 도구 점검", ""),
+        (f"{d['cases_ok']}/{len(d['cases'])}", "일부러 틀린 부품을 의도대로 판정",
+         f"일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']}", ""),
+    ] + ([(f"{d['live']['match']}/{d['live']['n']}", "실제 Claude가 설명만 보고 만든 부품의 사양 일치",
+           f"첫 시도 {d['live']['first_try']}/{d['live']['n']} · 총 ${d['live']['cost']:.2f}", "key")]
          if d["live"] else []) + [
-        (str(t["passed"]) if t and not t["failed"] else "-",
-         "자동 테스트 통과" + (f" ({t['date']})" if t else ""), ""),
+        (str(t["passed"]) if t and not t["failed"] else "-", "자동 테스트 통과",
+         t["date"] if t else "", "m"),
     ]
-    figs_html = "".join(f'<div class="{c}"><b>{n}</b><span>{esc(s)}</span></div>' for n, s, c in figs)
+    figs_html = "".join(
+        f'<div class="{c if c == "key" else ""}"><b>{n}</b><span>{esc(s)}'
+        f'{f"<i class={chr(34)}{c}{chr(34)}>{esc(x)}</i>" if x else ""}</span></div>'
+        for n, s, x, c in figs)
 
     status = B.live_status(d)
 
@@ -316,7 +327,7 @@ aria-label="4공 플랜지 회전 영상"><source src="media/parts/flange.mp4" t
 <div class="steps">
 <div class="card"><h3>입력: 부품 설명</h3><p class="prompt">{esc(flange.prompt)}</p></div>
 <div class="card"><h3>CadQuery 스크립트 (발췌)</h3><pre>{esc(B.flange_code_excerpt())}</pre></div>
-<div class="card"><h3>형상 (STEP)</h3><div class="paper"><img src="media/parts/flange.png" alt="4공 플랜지 렌더링" loading="lazy"></div></div>
+<div class="card"><h3>형상 (STEP)</h3><div class="paper rp"><img src="media/parts/flange.png" alt="4공 플랜지 렌더링" loading="lazy"></div></div>
 <div class="card"><h3>도면 (자동 생성)</h3><div class="paper"><img src="media/drawings/flange.png" alt="4공 플랜지 도면" loading="lazy"></div></div></div>
 <p class="small" style="margin-top:12px">예: 4공 플랜지. 스크립트는 채점용으로 손으로 쓴 레퍼런스이고, 모델이 쓴 스크립트도 같은 경로로 실행·검사·채점됩니다.</p>
 </div></section>
@@ -374,7 +385,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 
 <section id="result"><div class="w">
 <h2>결과와 한계</h2>
-<div class="cols" style="margin-top:20px">
+<div class="cols c3" style="margin-top:20px">
 <div><h3>벤치마크</h3><div class="tbl">{B.run_summary_compact(d)}</div>{B.repair_case_html(d, "small")}
 <h3 style="margin-top:26px">테스트와 재현성</h3><p>{esc(B.tests_text(d))}. GitHub Actions가 push마다 같은 테스트를 돌리고,
 이 페이지와 PDF의 그림·표·수치는 <code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>

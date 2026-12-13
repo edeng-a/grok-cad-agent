@@ -41,6 +41,8 @@ section.t code{background:var(--bg)}
 pre{font-size:13px;line-height:1.55;background:var(--tint);color:var(--ink);padding:14px 16px;margin:0;
 overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 section.t pre{background:var(--bg)}
+pre .c{color:var(--ink3)}pre.mini{font-size:12.5px;padding:10px 12px;margin:8px 0 10px}
+p,li,figcaption,td,.lead,.small,.figs span{text-wrap:pretty}h1,h2,h3{text-wrap:balance}
 .paper{background:#fff;color:#14181d;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
 .paper svg{display:block;width:100%;height:auto;color:#14181d}
 .paper svg *{font-family:var(--sans)}
@@ -48,7 +50,9 @@ section.t pre{background:var(--bg)}
 .heroband{background:var(--graphite);color:#f2f2ef}
 .heroband h1:before{content:"";display:block;width:64px;height:8px;background:var(--orange);margin-bottom:28px}
 .heroband .lead{color:#c9ccd0}.heroband .who{color:#a3a8af}
-.heroband .paper{box-shadow:none;background:#fff}
+.heroband .paper{box-shadow:none}
+.hero .paper,.gal .paper,.steps .rp{background:var(--paper2)}
+.hero .paper video,.gal .paper video,.steps .rp img{mix-blend-mode:multiply}
 .heroband .btn{background:transparent;color:#f2f2ef;border-color:#5b6068}
 .heroband .btn.main{background:#f2f2ef;color:#16181b;border-color:#f2f2ef}
 .hero{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);gap:44px;align-items:center;padding:56px 20px 64px}
@@ -66,6 +70,8 @@ text-decoration:none;border:1px solid var(--rule);color:var(--ink);background:va
 font-variant-numeric:tabular-nums}
 .figs .key b{color:var(--accent)}
 .figs span{display:block;margin-top:10px;font-size:14.5px;color:var(--ink2);line-height:1.5}
+.figs i{display:block;font-style:normal;font-size:13px;color:var(--ink3);margin-top:3px}
+.figs i.m{font:500 12.5px var(--mono)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:34px 44px;align-items:start}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px;margin-top:30px}
 .steps h3{font-size:15.5px;color:var(--ink2);margin-bottom:8px}
@@ -109,6 +115,8 @@ min-height:44px;padding:0 16px;cursor:pointer}
 .notes .paper{aspect-ratio:4/3;margin-bottom:14px;background:var(--paper2)}
 .notes .paper img{width:100%;height:100%;object-fit:contain;transform:scale(1.18);mix-blend-mode:multiply}
 .notes p{color:var(--ink2);font-size:15.5px;margin:0}
+.cols.c3{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.c3 .tbl{margin-bottom:14px}.c3 .tbl td{font-size:14px}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .stack span{font-size:14px;border:1px solid var(--rule);padding:3px 10px;background:var(--bg)}
 ul.plain{padding-left:20px;margin:0}
@@ -120,7 +128,7 @@ section{padding:52px 0}}
 border-bottom:1px solid var(--rule)}.st td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}
 .st td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--ink3);
 white-space:normal}.st td:empty{display:none}}
-@media(min-width:900px){.tabs{flex-wrap:wrap}}
+@media(min-width:900px){.tabs{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible}.tabs button{padding:0 10px}}
 .flow{overflow-x:auto}.flow svg{min-width:720px}.pap svg{min-width:500px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style></head>
@@ -139,64 +147,64 @@ white-space:normal}.st td:empty{display:none}}
 <div class="paper"><video id="hero-v" muted loop playsinline preload="auto" poster="media/parts/flange-poster.jpg"
 aria-label="4공 플랜지 회전 영상"><source src="media/parts/flange.mp4" type="video/mp4"></video></div></div></div>
 
-<div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</span></div><div class=""><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 커널 체적의 최대 차이 (mm³)</span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치 (도구 점검)</span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정 (일치 2 · 근접 3 · 불일치 4)</span></div><div class="key"><b>10/10</b><span>실제 Claude가 설명만 보고 만든 부품의 사양 일치 (첫 시도 9/10, 총 $0.41)</span></div><div class=""><b>121</b><span>자동 테스트 통과 (2026-12-13)</span></div></div></div>
+<div class="t" style="background:var(--tint)"><div class="w figs"><div class=""><b>10</b><span>기준 부품<i class="">프롬프트·레퍼런스 코드·손계산이 서로 맞음</i></span></div><div class=""><b>&lt;&#8202;10⁻⁸</b><span>손계산과 CAD 체적의 최대 차이<i class="">단위 mm³, 10종 전체</i></span></div><div class=""><b>10/10</b><span>레퍼런스 자기 판정 일치<i class="">판정 도구 점검</i></span></div><div class=""><b>9/9</b><span>일부러 틀린 부품을 의도대로 판정<i class="">일치 2 · 근접 3 · 불일치 4</i></span></div><div class="key"><b>10/10</b><span>실제 Claude가 설명만 보고 만든 부품의 사양 일치<i class="key">첫 시도 9/10 · 총 $0.41</i></span></div><div class=""><b>121</b><span>자동 테스트 통과<i class="m">2026-12-13</i></span></div></div></div>
 
 <section id="how"><div class="w">
 <h2>실패를 근거로 스스로 고치는 루프</h2>
 <p class="lead">모델이 쓴 코드는 이 컴퓨터의 별도 프로세스에서 실행되고, 커널 예외·솔리드 2개·무효 BRep은 모두 실패로 처리되어
 오류 유형, 실패한 줄, 오류별 힌트와 함께 모델에게 돌아갑니다. 실제 Claude claude-opus-5-5 · high로 10종을 생성했습니다(2026-12-13): 빌드 10/10, 사양 일치 10/10, 첫 시도 성공 9/10, 총 $0.41, 부품당 중앙값 18.4 s. 첫 시도에 실패한 부품은 오류 근거를 받아 스스로 고쳤습니다: 기어 블랭크(2회차). 한 번의 실행 결과이며, 반복 실행 편차는 아직 재지 않았습니다.</p>
 <figure style="margin:30px 0 0"><div class="paper flow" style="padding:18px 14px"><svg class="fig" viewBox="0 0 1000 300" role="img" aria-label="부품 설명이 AI 모델, 로컬 실행기, 형상 검사를 거쳐 결과 파일이 되고, 실패하면 오류 근거와 함께 모델로 되돌아가며, 결과는 손계산으로 검증한 레퍼런스와 지문으로 비교되어 판정된다">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor">
-<rect x="20.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<rect x="20.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="95.0" y="82" font-size="15" font-weight="700" text-anchor="middle">부품 설명</text>
-<text x="95.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">문장 또는</text>
-<text x="95.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">치수 적힌 스케치 사진</text>
-<rect x="222.5" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="95.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">문장 또는</text>
+<text x="95.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">치수 적힌 스케치 사진</text>
+<rect x="222.5" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="297.5" y="82" font-size="15" font-weight="700" text-anchor="middle">AI 모델</text>
-<text x="297.5" y="104" font-size="12" text-anchor="middle" fill="#3a444f">Claude · Grok</text>
-<text x="297.5" y="121" font-size="12" text-anchor="middle" fill="#3a444f">CadQuery 코드 작성</text>
-<rect x="425.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="297.5" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">Claude · Grok</text>
+<text x="297.5" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">CadQuery 코드 작성</text>
+<rect x="425.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="500.0" y="82" font-size="15" font-weight="700" text-anchor="middle">로컬 실행기</text>
-<text x="500.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">AST 검사 · 별도 프로세스</text>
-<text x="500.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">시간 · 메모리 제한</text>
-<rect x="627.5" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="500.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">AST 검사 · 별도 프로세스</text>
+<text x="500.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">시간 · 메모리 제한</text>
+<rect x="627.5" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="702.5" y="82" font-size="15" font-weight="700" text-anchor="middle">형상 검사</text>
-<text x="702.5" y="104" font-size="12" text-anchor="middle" fill="#3a444f">솔리드 1개 · BRep 유효</text>
-<text x="702.5" y="121" font-size="12" text-anchor="middle" fill="#3a444f">메쉬 수밀 · 체적 일치</text>
-<rect x="830.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="702.5" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">솔리드 1개 · BRep 유효</text>
+<text x="702.5" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">메쉬 수밀 · 체적 일치</text>
+<rect x="830.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="905.0" y="82" font-size="15" font-weight="700" text-anchor="middle">결과 파일</text>
-<text x="905.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">STEP · STL</text>
-<text x="905.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">CadQuery .py</text>
+<text x="905.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">STEP · STL</text>
+<text x="905.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">CadQuery .py</text>
 <line x1="172.0" y1="94.0" x2="219.5" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="196.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">요청</text>
+<text x="196.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">요청</text>
 <line x1="374.5" y1="94.0" x2="422.0" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="398.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">코드</text>
+<text x="398.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">코드</text>
 <line x1="577.0" y1="94.0" x2="624.5" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="601.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">형상</text>
+<text x="601.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">형상</text>
 <line x1="779.5" y1="94.0" x2="827.0" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="803.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">통과</text>
-<path d="M500.0 138 V162 M702.5 138 V162 H297.5 V140" fill="none" stroke="#d9480f" stroke-width="1.8" marker-end="url(#aha)"/>
-<text x="500.0" y="180" font-size="12.5" text-anchor="middle" fill="#d9480f" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 (기본 3회)</text>
+<text x="803.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">통과</text>
+<path d="M500.0 138 V162 M702.5 138 V162 H297.5 V140" fill="none" stroke="#b84300" stroke-width="1.8" marker-end="url(#aha)"/>
+<text x="500.0" y="180" font-size="12.5" text-anchor="middle" fill="#b84300" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 (기본 3회)</text>
 <path d="M702.5 50 V28 H297.5 V48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
-<text x="500.0" y="22" font-size="12" text-anchor="middle" fill="#3a444f">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>
-<rect x="425.0" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="500.0" y="22" font-size="12" text-anchor="middle" fill="#3a3e44">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>
+<rect x="425.0" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="500.0" y="238" font-size="14" font-weight="700" text-anchor="middle">레퍼런스 10종</text>
-<text x="500.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">손계산 = CAD 체적</text>
-<rect x="627.5" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="500.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">손계산 = CAD 체적</text>
+<rect x="627.5" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="702.5" y="238" font-size="14" font-weight="700" text-anchor="middle">지문 비교</text>
-<text x="702.5" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">체적 · 면적 · 관성 · 외형</text>
-<text x="702.5" y="274" font-size="11.5" text-anchor="middle" fill="#3a444f">구멍 · 배치 · 특징 치수</text>
-<rect x="830.0" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="702.5" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">체적 · 면적 · 관성 · 외형</text>
+<text x="702.5" y="274" font-size="11.5" text-anchor="middle" fill="#3a3e44">구멍 · 배치 · 특징 치수</text>
+<rect x="830.0" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="905.0" y="238" font-size="14" font-weight="700" text-anchor="middle">판정</text>
-<text x="905.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">match · near · differs</text>
+<text x="905.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">match · near · differs</text>
 <line x1="577.0" y1="248" x2="624.5" y2="248" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
 <line x1="779.5" y1="248" x2="827.0" y2="248" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
 <path d="M905.0 138 V190 H702.5 V209" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
-<text x="897.0" y="184" font-size="11.5" text-anchor="end" fill="#69737e">모델이 만든 STEP</text>
+<text x="897.0" y="184" font-size="11.5" text-anchor="end" fill="#595e65">모델이 만든 STEP</text>
 <text x="20.0" y="234" font-size="13" font-weight="700">벤치마크 채점</text>
-<text x="20.0" y="254" font-size="11.5" fill="#3a444f">bench.py · verify.py</text>
-<text x="20.0" y="272" font-size="11.5" fill="#3a444f">10개 프롬프트, 위치·축 방향 무관</text>
+<text x="20.0" y="254" font-size="11.5" fill="#3a3e44">bench.py · verify.py</text>
+<text x="20.0" y="272" font-size="11.5" fill="#3a3e44">10개 프롬프트, 위치·축 방향 무관</text>
 </g></svg></div>
 <figcaption class="small" style="margin-top:10px">위: 에이전트 루프. 아래: 벤치마크 채점 — 결과 STEP을 손계산으로 검증한 레퍼런스와 지문으로 비교합니다.</figcaption></figure>
 <div class="dec">
@@ -237,15 +245,13 @@ plate_thk = 12.0
 hub_od = 70.0
 hub_h = 8.0
 bore_d = 40.0
-bolt_pcd = 90.0
-bolt_d = 14.0
-bolt_angles = (45.0, 135.0, 225.0, 315.0)
-chamfer = 0.8
+...
 
-plate = cq.Workplane(&quot;XY&quot;).circle(plate_od / 2)
-    .extrude(plate_thk)
+plate = (cq.Workplane(&quot;XY&quot;)
+    .circle(plate_od / 2)
+    .extrude(plate_thk))
 ...</pre></div>
-<div class="card"><h3>형상 (STEP)</h3><div class="paper"><img src="media/parts/flange.png" alt="4공 플랜지 렌더링" loading="lazy"></div></div>
+<div class="card"><h3>형상 (STEP)</h3><div class="paper rp"><img src="media/parts/flange.png" alt="4공 플랜지 렌더링" loading="lazy"></div></div>
 <div class="card"><h3>도면 (자동 생성)</h3><div class="paper"><img src="media/drawings/flange.png" alt="4공 플랜지 도면" loading="lazy"></div></div></div>
 <p class="small" style="margin-top:12px">예: 4공 플랜지. 스크립트는 채점용으로 손으로 쓴 레퍼런스이고, 모델이 쓴 스크립트도 같은 경로로 실행·검사·채점됩니다.</p>
 </div></section>
@@ -258,34 +264,34 @@ CAD 커널(BRep) 체적과 10⁻⁸ mm³ 미만으로, 즉 부동소수점 오�
 <div><figure style="margin:0"><div class="paper flow pap" style="padding:10px"><svg class="fig" viewBox="0 0 560 232" role="img" aria-label="바깥 모서리 모따기로 깎인
 삼각형 단면의 도심은 회전축에서 r − c/3 떨어져 있어, 깎인 링의 체적은 2π (r − c/3) 곱하기 ½c²이다">
 <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-<line x1="0" y1="0" x2="0" y2="6" stroke="#d9480f" stroke-width="1.3"/></pattern>
+<line x1="0" y1="0" x2="0" y2="6" stroke="#b84300" stroke-width="1.3"/></pattern>
 <marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
 orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
-orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor" font-size="13">
 <line x1="20" y1="200" x2="540" y2="200" stroke="currentColor" stroke-width="1" stroke-dasharray="16 4 2 4"/>
-<text x="24" y="220" fill="#69737e">회전축</text>
-<path d="M60 200 V50 H370 L420 100 V200" fill="#f2f4f6" stroke="currentColor" stroke-width="1.6"/>
-<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#d9480f" stroke-width="1.4"/>
-<circle cx="403.3" cy="66.7" r="3.6" fill="#d9480f"/>
+<text x="24" y="220" fill="#595e65">회전축</text>
+<path d="M60 200 V50 H370 L420 100 V200" fill="#f0f0ec" stroke="currentColor" stroke-width="1.6"/>
+<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#b84300" stroke-width="1.4"/>
+<circle cx="403.3" cy="66.7" r="3.6" fill="#b84300"/>
 <text x="395" y="41" text-anchor="middle">c</text>
 <text x="428" y="80">c</text>
 <line x1="100" y1="198" x2="100" y2="52" stroke="currentColor" stroke-width="1" marker-start="url(#pa)" marker-end="url(#pa)"/>
 <text x="108" y="132">r</text>
-<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#d9480f" stroke-width=".8" stroke-dasharray="3 3"/>
-<line x1="485" y1="198" x2="485" y2="69" stroke="#d9480f" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
-<text x="492" y="138" fill="#d9480f" font-weight="600">r − c/3</text>
+<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#b84300" stroke-width=".8" stroke-dasharray="3 3"/>
+<line x1="485" y1="198" x2="485" y2="69" stroke="#b84300" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
+<text x="492" y="138" fill="#b84300" font-weight="600">r − c/3</text>
 <text x="150" y="98" font-weight="700">깎인 단면  A = ½ c²</text>
 <text x="150" y="122">도심이 한 바퀴 도는 길이 = 2π (r − c/3)</text>
-<text x="150" y="154" font-weight="700" fill="#d9480f">V = 2π (r − c/3) · ½ c²</text>
+<text x="150" y="154" font-weight="700" fill="#b84300">V = 2π (r − c/3) · ½ c²</text>
 </g></svg></div>
 <figcaption class="small" style="margin-top:10px">Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이. 모따기·필렛 링 하나가 식 한 줄입니다.</figcaption></figure>
 <h3 style="margin-top:22px">예: 4공 플랜지의 항별 계산</h3><div class="tbl"><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>판 Ø120 × 12 + 허브 Ø70 × 8</td><td class='num'>166,504.41</td></tr><tr><td>보어 Ø40 × 20</td><td class='num'>−25,132.74</td></tr><tr><td>볼트 구멍 4 × Ø14 × 12</td><td class='num'>−7,389.03</td></tr><tr><td>C0.8 바깥 모서리 (R60 × 2, R35)</td><td class='num'>−310.04</td></tr><tr><td>C0.8 구멍 입구 (R20 × 2, R7 × 8)</td><td class='num'>−198.38</td></tr><tr><td>C0.8 허브 뿌리 (R35, 살 추가)</td><td class='num'>70.91</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>|차이|</td><td class='num'>7.8 × 10⁻⁹</td></tr></tbody></table></div></div></div>
 <h3 style="margin-top:46px">일부러 틀린 부품으로 판정기 점검</h3>
 <p>레퍼런스 스크립트의 한 줄을 바꿔 ‘모델이 낼 법한 실수’를 만들고 채점한 실제 결과입니다. 비교는 체적·표면적·주관성모멘트·외형,
 구멍의 지름과 배치, 필렛·원통 반지름, 면 구성으로 하며, 모두 위치와 축 방향에 무관합니다.</p>
-<div class="tbl"><table class="st"><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th><th>판정 근거</th></tr></thead><tbody><tr><td class='nw'>L 브래킷</td><td>같은 브래킷을 다른 위치·방향으로 모델링</td><td><span class="chip match">match · 일치</span></td><td class='small'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 배치를 45° 돌려 모델링 (같은 부품)</td><td><span class="chip match">match · 일치</span></td><td class='small'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>L 브래킷</td><td>다리 윗면 C1 모따기 누락</td><td><span class="chip near">near · 근접</span></td><td class='small'>면 구성이 다름, 체적 +0.14 %</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>수직 모서리 R2 대신 R3</td><td><span class="chip near">near · 근접</span></td><td class='small'>필렛·원통 반지름이 다름, 체적 −0.07 %</td></tr><tr><td class='nw'>608 베어링 블록</td><td>베어링 시트 깊이 7 mm 대신 8 mm</td><td><span class="chip near">near · 근접</span></td><td class='small'>체적 −0.61 %</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 PCD 90 대신 92</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 위치가 다름</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>고정 구멍 Ø4.5 대신 Ø3.4</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 지름·개수가 다름, 체적 +0.42 %</td></tr><tr><td class='nw'>파이프 클램프 (반쪽)</td><td>볼트 구멍 Ø6.6 대신 Ø5 (탭 드릴 지름과 혼동)</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 지름·개수가 다름, 체적 +0.53 %</td></tr><tr><td class='nw'>L 브래킷</td><td>떨어진 덩어리가 하나 더 생김 (솔리드 2개)</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>솔리드가 1개가 아님, 체적 +0.33 %</td></tr></tbody></table></div>
+<div class="tbl"><table class="st"><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th><th>판정 근거</th></tr></thead><tbody><tr><td class='nw'>L 브래킷</td><td>같은 브래킷을 다른 위치·방향으로 모델링</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 배치를 45° 돌려 모델링 (같은 부품)</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>L 브래킷</td><td>다리 윗면 C1 모따기 누락</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>면 구성이 다름, 체적 +0.14 %</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>수직 모서리 R2 대신 R3</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>필렛·원통 반지름이 다름, 체적 −0.07 %</td></tr><tr><td class='nw'>608 베어링 블록</td><td>베어링 시트 깊이 7 mm 대신 8 mm</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>체적 −0.61 %</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 PCD 90 대신 92</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 위치가 다름</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>고정 구멍 Ø4.5 대신 Ø3.4</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.42 %</td></tr><tr><td class='nw'>파이프 클램프 (반쪽)</td><td>볼트 구멍 Ø6.6 대신 Ø5 (탭 드릴 지름과 혼동)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.53 %</td></tr><tr><td class='nw'>L 브래킷</td><td>떨어진 덩어리가 하나 더 생김 (솔리드 2개)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>솔리드가 1개가 아님, 체적 +0.33 %</td></tr></tbody></table></div>
 <div class="cols" style="margin-top:28px"><div><h3>판정 기준</h3><div class="tbl"><table class="st"><thead><tr><th>판정</th><th>조건</th></tr></thead><tbody>
 <tr><td><span class="chip match">match · 일치</span></td><td>체적·표면적·주관성모멘트가 0.01 % 이내, 외형이 0.02 mm 이내, 구멍의 지름·개수·배치, 필렛·원통 반지름·원뿔 각,
 면 구성이 모두 같음</td></tr>
@@ -331,8 +337,10 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 
 <section id="result"><div class="w">
 <h2>결과와 한계</h2>
-<div class="cols" style="margin-top:20px">
-<div><h3>벤치마크</h3><div class="tbl"><table><tbody><tr><td>손으로 쓴 레퍼런스<br><span class='small'>도구 점검, API 없음</span></td><td>빌드 10/10 · 일치 10/10 · $0</td></tr><tr><td>Claude claude-opus-5-5 · high<br><span class='small'>2026-12-13</span></td><td>빌드 10/10 · 일치 10/10 (근접 0)<br>첫 시도 성공 9/10 · $0.41</td></tr></tbody></table></div><div class="small"><p><b>실제 실행에서 본 자기 수정: 기어 블랭크.</b> 1회차 코드의 <code>body = body.edges(cq.selectors.NearestToPointSelector((hub_d / 2, 0, web_t))).fillet(hub_r)</code>에서 <code>Standard_Failure: There are no suitable edges for chamfer or fillet</code>가 났습니다. 오류 근거를 받은 모델의 2회차 설명: “Nearest-point selector picked the hub seam line; now selecting the hub-base circle with a bounding-box BoxSelector at z=8.” — 그 뒤 사양과 일치했습니다.</p></div>
+<div class="cols c3" style="margin-top:20px">
+<div><h3>벤치마크</h3><div class="tbl"><table><tbody><tr><td>손으로 쓴 레퍼런스<br><span class='small'>도구 점검, API 없음</span></td><td>빌드 10/10 · 일치 10/10 · $0</td></tr><tr><td>Claude claude-opus-5-5 · high<br><span class='small'>2026-12-13</span></td><td>빌드 10/10 · 일치 10/10 (근접 0)<br>첫 시도 성공 9/10 · $0.41</td></tr></tbody></table></div><div class="small"><p><b>실제 실행에서 본 자기 수정: 기어 블랭크</b></p><pre class="mini"><span class="c"># 1회차에서 실패한 줄</span>
+body = body.edges(cq.selectors.NearestToPointSelector((hub_d / 2, 0, web_t))).fillet(hub_r)
+<span class="c"># → Standard_Failure: There are no suitable edges for chamfer or fillet</span></pre><p>오류 근거를 받은 모델의 2회차 설명: “Nearest-point selector picked the hub seam line; now selecting the hub-base circle with a bounding-box BoxSelector at z=8.” — 그 뒤 사양과 일치했습니다.</p></div>
 <h3 style="margin-top:26px">테스트와 재현성</h3><p>pytest 121개 통과 (2026-12-13). GitHub Actions가 push마다 같은 테스트를 돌리고,
 이 페이지와 PDF의 그림·표·수치는 <code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
 <h3>내 역할</h3><p>프로젝트 기획과 방향 결정(글·스케치로 부품을 설명하면 CAD 코드가 나오는 도구, Grok에서 Claude로의 전환, ‘빌드된 것’이 아니라 ‘맞는 것’을 판정하는 검증 중심 설계), 초기 Grok 버전 제작, 내 컴퓨터에서 실제 API 벤치마크 실행과 결과 확인, AI가 만든 코드·문서의 검토와 반영 결정.</p></div>
@@ -357,7 +365,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 <p class="small">설명서·부품 카탈로그(PDF)와 인쇄용 포트폴리오(PDF)는 <a href="https://github.com/edeng-a/grok-cad-agent">저장소</a>의 docs 폴더에 있습니다.</p></div>
 </div></div></section>
 </main>
-<footer><div class="w">rev e55d6bd · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
+<footer><div class="w">rev 3ca452b · 2026-12-13 · 이 페이지의 수치와 그림은 저장소 코드가 만든 것입니다.</div></footer>
 <script>{
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero = document.getElementById('hero-v');
