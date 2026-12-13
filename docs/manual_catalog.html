@@ -1,91 +1,106 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>CAD Agent 설명서 · 부품 카탈로그</title><style>@page{size:A4;margin:0}
-:root{--ink:#14181d;--ink2:#3a444f;--ink3:#69737e;--rule:#cbd2d8;--rule2:#e3e7eb;--tint:#f2f4f6;
---accent:#d9480f;--accent-t:#fff0e5;--ok:#1b7443;--ok-t:#e5f3ea;--near:#955800;--near-t:#fbf0dc;
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>CAD Agent 설명서 · 부품 카탈로그</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap"><style>@page{size:A4;margin:0}
+:root{--graphite:#1c1e21;--on-dark:#f2f2ef;--on-dark-m:#a3a8af;--orange:#eb5a10;--orange-ink:#b84300;
+--paper:#fafaf8;--paper2:#f0f0ec;--ink:#16181b;--ink2:#3a3e44;--ink3:#595e65;--rule:#c8cbcf;--rule2:#dcdedf;
+--tint:#f0f0ec;--accent:#b84300;--accent-t:#f0f0ec;--ok:#16181b;--ok-t:#f0f0ec;--near:#16181b;--near-t:#f0f0ec;
+--disp:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
 --bad:#b42318;--bad-t:#fbe8e6;--wait:#5d6975;--wait-t:#edf0f3;
 --sans:"Pretendard","Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
---mono:"JetBrains Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"JetBrains Mono","Pretendard",Consolas,monospace}
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:var(--sans);color:var(--ink);font-size:9.3pt;line-height:1.56;
 word-break:keep-all;overflow-wrap:break-word;background:#d9dde1}
-.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:#fff;overflow:hidden;
+.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:var(--paper);overflow:hidden;
 padding:17mm 14mm 14mm;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .landscape .page{width:297mm;height:210mm;padding:15mm 16mm 13mm}
 @media print{body{background:none}.page{margin:0;box-shadow:none;break-after:page}
 .page:last-child{break-after:auto}}
-.run-head{position:absolute;left:14mm;right:14mm;top:8.5mm;display:flex;justify-content:space-between;
-font-size:7.3pt;color:var(--ink3);border-bottom:.4pt solid var(--rule);padding-bottom:1.4mm}
-.run-foot{position:absolute;left:14mm;right:14mm;bottom:6.5mm;display:flex;justify-content:space-between;
-font-size:7.3pt;color:var(--ink3)}
-.landscape .run-head,.landscape .run-foot{left:16mm;right:16mm}
-h1{font-size:20pt;line-height:1.25;font-weight:800;letter-spacing:-.02em;margin:0 0 2.5mm}
-h2{font-size:11.5pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm;letter-spacing:-.01em}
+.secbar{position:absolute;left:0;right:0;top:0;display:flex;gap:.8mm;height:2.4mm}
+.secbar i{flex:1;background:var(--graphite)}.secbar i.on{background:var(--orange)}
+.seclabel{position:absolute;left:14mm;top:8.6mm;font-size:8pt;font-weight:700;color:var(--ink3)}
+.seclabel b{font:500 8pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-right:2.4mm}
+.run-foot{position:absolute;left:14mm;right:14mm;bottom:6mm;display:flex;justify-content:space-between;
+align-items:baseline;font-size:7.3pt;color:var(--ink3);border-top:.3mm solid var(--rule);padding-top:1.4mm}
+.run-foot span:last-child{font:500 7.6pt var(--mono);letter-spacing:.04em}
+.landscape .seclabel{left:16mm}
+.landscape .run-foot{left:16mm;right:16mm}
+h1{font-size:20pt;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:0 0 3mm}
+h2{font-size:11.6pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm}
 h3{font-size:9.6pt;font-weight:700;margin:3.5mm 0 1.2mm}
 p{margin:0 0 2.2mm}
+p,li,figcaption,td,.t,.lead,.small{text-wrap:pretty}
+h1,h2,h3{text-wrap:balance}
 ul,ol{margin:0 0 2.5mm;padding-left:5mm}
 li{margin:0 0 1.2mm}
 .lead{font-size:10.6pt;color:var(--ink2);line-height:1.62;margin:0 0 5mm}
 .small{font-size:7.9pt;color:var(--ink3);line-height:1.5}
 b,strong{font-weight:700}
-code{font-family:var(--mono);font-size:.86em;background:var(--tint);padding:.1mm .9mm;border-radius:.8mm}
-pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--tint);padding:2.6mm 3.4mm;
-border-radius:1.4mm;margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+code{font-family:var(--mono);font-size:.86em;background:var(--paper2);padding:.1mm .9mm}
+pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--paper2);color:var(--ink);padding:2.6mm 3.4mm;
+margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 pre .c{color:var(--ink3)}
+pre.mini{font-size:6.8pt;line-height:1.5;padding:1.8mm 2.4mm;margin:1.2mm 0 1.6mm}
 table{border-collapse:collapse;width:100%;font-size:8.2pt;line-height:1.45;margin:0 0 3mm}
-th{font-weight:600;color:var(--ink3);text-align:left;border-bottom:.6pt solid var(--ink);
+th{font-weight:700;color:var(--ink);text-align:left;background:var(--paper2);border-bottom:.3mm solid var(--rule);
 padding:1.2mm 1.8mm 1mm;font-size:7.6pt;white-space:nowrap}
 td{border-bottom:.4pt solid var(--rule2);padding:1.15mm 1.8mm;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nw{white-space:nowrap}
-tr.total td{border-top:.6pt solid var(--ink);border-bottom:none;font-weight:700}
+tr.total td{background:var(--paper2);border-bottom:none;font-weight:700}
 tr.sub td{border-bottom:none;color:var(--ink3);padding-top:.4mm;padding-bottom:.4mm}
 td.k{color:var(--ink3);white-space:nowrap;width:1%}
-.chip{display:inline-block;font-size:7.3pt;font-weight:600;line-height:1.5;padding:0 1.7mm;
-border-radius:9px;white-space:nowrap;vertical-align:.2mm}
-.chip.match{color:var(--ok);background:var(--ok-t)}.chip.near{color:var(--near);background:var(--near-t)}
-.chip.differs{color:var(--bad);background:var(--bad-t)}.chip.wait{color:var(--wait);background:var(--wait-t)}
+.chip{display:inline-block;font-size:7.2pt;font-weight:700;line-height:1.5;padding:0 1.5mm;border-radius:2px;
+border:.3mm solid var(--ink);white-space:nowrap;vertical-align:.2mm}
+.chip.match{background:var(--ink)!important;color:var(--on-dark)!important}
+.chip.near{background:transparent;color:var(--ink)!important}
+.chip.differs{border-color:var(--orange-ink);color:var(--orange-ink)!important;background:transparent!important}
+.chip.wait{border-color:var(--rule);color:var(--ink3)!important;background:transparent!important}
 figure{margin:0 0 3.5mm}
 figcaption{font-size:7.6pt;color:var(--ink3);margin-top:1.4mm;line-height:1.45}
 .shot{display:block;width:100%;border:.4pt solid var(--rule)}
 .crop{overflow:hidden;border:.4pt solid var(--rule)}
 .crop img{display:block;width:100%}
-.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center}
-.rnd img{display:block;max-width:100%;max-height:100%}
-.note{background:var(--tint);padding:3mm 3.6mm;border-radius:1.4mm;margin:0 0 3mm}
+.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
+.rnd img{display:block;max-width:100%;max-height:100%;mix-blend-mode:multiply}
+.note{border-top:.3mm solid var(--rule);border-bottom:.3mm solid var(--rule);padding:2.6mm 0;margin:0 0 3mm}
 .note p:last-child,.note ul:last-child{margin-bottom:0}
-.ph{background:#fff4c2;padding:0 .8mm;border-radius:.6mm}
+.ph{text-decoration:underline dashed .3mm;text-underline-offset:1mm;text-decoration-color:var(--orange-ink)}
 .missing{display:flex;align-items:center;justify-content:center;border:.5pt dashed var(--rule);
 color:var(--ink3);font-size:8pt;min-height:30mm}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
 .steps{list-style:none;padding:0;counter-reset:s}
 .steps>li{counter-increment:s;position:relative;padding-left:6.5mm;margin-bottom:2.2mm}
 .steps>li:before{content:counter(s);position:absolute;left:0;top:.15mm;width:4.4mm;height:4.4mm;
-border-radius:50%;background:var(--ink);color:#fff;font-size:6.8pt;font-weight:700;display:flex;
+border-radius:50%;background:var(--ink);color:var(--on-dark);font:500 6.6pt var(--mono);display:flex;
 align-items:center;justify-content:center}
 .toc{width:100%;font-size:10pt}
 .toc td{border-bottom:.4pt dotted var(--rule);padding:1.9mm 0}
 .toc td.num{width:12mm}
 svg.fig{width:100%;height:auto;display:block;color:var(--ink)}
 .tblock{position:absolute;right:8mm;bottom:8mm;border-collapse:collapse;font-size:7.8pt;margin:0}
+.tblock{background:var(--paper)}
 .tblock td{border:.35mm solid var(--ink);padding:1.3mm 2mm;vertical-align:top}
 .tblock .k{display:block;font-size:6.3pt;color:var(--ink3);margin-bottom:.4mm}
 .tblock .big{font-size:11pt;font-weight:700}
-.sheet{position:absolute;inset:0;width:100%;height:100%}
+.sheet{position:absolute;inset:0;width:100%;height:100%;color:#4a4e55}
 
-.cover{padding:0}
-.cover .in{position:absolute;left:20mm;right:20mm;top:22mm}
-.cover h1{font-size:40pt;line-height:1.02;letter-spacing:-.035em;margin:0}
-.cover .sub{font-size:19pt;font-weight:500;letter-spacing:-.02em;margin:2.5mm 0 7mm;color:var(--ink2)}
-.cover .lead{max-width:150mm}
-.cover .hero{position:absolute;left:9mm;right:9mm;top:92mm;height:138mm}
-.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(1.18)}
-.cover .facts{position:absolute;left:20mm;bottom:21mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm}
+.cover{padding:0;background:var(--graphite);color:var(--on-dark)}
+.cover .sheet{color:#4a4e55}
+.cover .in{position:absolute;left:20mm;right:20mm;top:26mm}
+.cover .in:before{content:"";display:block;width:20mm;height:2.4mm;background:var(--orange);margin-bottom:7mm}
+.cover h1{font-size:46pt;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0}
+.cover .sub{font-size:17pt;font-weight:500;margin:2.5mm 0 8mm;color:var(--on-dark-m)}
+.cover .lead{max-width:150mm;color:var(--on-dark)}
+.cover .hero{position:absolute;left:8mm;right:8mm;top:112mm;height:122mm;background:var(--paper2)}
+.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(.96);mix-blend-mode:multiply}
+.cover .facts{position:absolute;left:20mm;bottom:18mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm;color:var(--on-dark-m)}
 .cover .facts li{margin-bottom:1.3mm}
-.cover .tblock{width:84mm}
+.cover .tblock{width:84mm;background:var(--graphite);color:var(--on-dark)}
+.cover .tblock td{border-color:#4a4e55}.cover .tblock .k{color:var(--on-dark-m)}
 .part .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:3mm}
-.part .top h1{margin:0;font-size:18pt}
-.part .top .no{font-size:8.5pt;color:var(--accent);font-weight:700;margin-bottom:.5mm}
-.part .top .en{color:var(--ink3);margin-left:2.4mm;font-weight:500}
+.part .top h1{margin:0;font-size:19pt}
+.part .top .no{font:500 8.5pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-bottom:.5mm}
+.part .top .en{font:500 8.4pt var(--sans);letter-spacing:0;color:var(--ink3);margin-left:2.4mm}
 .part .chips{display:flex;gap:1.4mm;flex-wrap:nowrap;flex-shrink:0}
 .part .rowa{display:grid;grid-template-columns:76mm 1fr;gap:6mm;height:54mm;margin-bottom:2mm}
 .part .rowa .rnd{height:54mm}
@@ -95,16 +110,15 @@ svg.fig{width:100%;height:auto;display:block;color:var(--ink)}
 .part .rowc{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:2.5mm}
 .part .terms{font-size:7.7pt;margin:0}
 .part .terms td{padding:.8mm 1.4mm}
-.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--tint);
-padding:2mm 2.6mm;border-radius:1.2mm;margin:0}
+.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--paper2);padding:2mm 2.6mm;margin:0}
 .part .notes{font-size:8pt;line-height:1.55;margin:0 0 2mm}
 .part h3{margin:0 0 1mm;font-size:8.4pt}
 .ovw td{vertical-align:middle}
 .ovw .rnd{width:26mm;height:19.5mm}
 .ui2{display:grid;grid-template-columns:50mm 1fr;gap:7mm;align-items:start}
 </style></head><body class=""><section class="page cover bare"><svg class="sheet" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true">
-<rect x="8" y="8" width="194" height="281" fill="none" stroke="#14181d" stroke-width="0.35"/>
-<g stroke="#14181d" stroke-width="0.35">
+<rect x="8" y="8" width="194" height="281" fill="none" stroke="currentColor" stroke-width="0.35"/>
+<g stroke="currentColor" stroke-width="0.35">
 <line x1="105.0" y1="0" x2="105.0" y2="13"/><line x1="105.0" y1="284" x2="105.0" y2="297"/>
 <line x1="0" y1="148.5" x2="13" y2="148.5"/><line x1="197" y1="148.5" x2="210" y2="148.5"/></g></svg>
 <div class="in"><h1>CAD Agent</h1><div class="sub">설명서 · 부품 카탈로그</div>
@@ -118,10 +132,10 @@ padding:2mm 2.6mm;border-radius:1.2mm;margin:0}
 <li>AI 공급자 Claude(기본)·Grok — 실제 API 결과 수록</li>
 <li>pytest 121개 통과 (2026-12-13)</li></ul>
 <table class="tblock"><tr><td colspan="2"><span class="k">문서</span><span class="big">CAD Agent 설명서 · 부품 카탈로그</span></td></tr>
-<tr><td><span class="k">버전</span>rev 5b1fd85</td><td><span class="k">작성일</span>2026-12-13</td></tr>
+<tr><td><span class="k">버전</span>rev 8ab3eb9</td><td><span class="k">작성일</span>2026-12-13</td></tr>
 <tr><td><span class="k">쪽수</span>24</td><td><span class="k">저장소</span>github.com/edeng-a/grok-cad-agent</td></tr></table>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>차례</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>2</span></div><h1>차례</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>01</b>차례</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>02 / 24</span></div><h1>차례</h1>
 <table class="toc"><tr><td>무엇을 하는 프로그램인가</td><td class='num'>3</td></tr><tr><td>설치와 첫 실행</td><td class='num'>4</td></tr><tr><td>API 키와 모델 설정</td><td class='num'>5</td></tr><tr><td>웹 앱 사용법</td><td class='num'>6</td></tr><tr><td>명령줄 사용법</td><td class='num'>8</td></tr><tr><td>벤치마크와 사양 판정</td><td class='num'>9</td></tr><tr><td>비용, 데이터, 안전</td><td class='num'>10</td></tr><tr><td>문제 해결</td><td class='num'>11</td></tr><tr><td>부품 카탈로그 (10종)</td><td class='num'>12</td></tr><tr><td>부록: 손계산 방법 · 참고 규격 · 문서 재생성</td><td class='num'>23</td></tr></table>
 <h2>이 문서에 대하여</h2>
 <p>이 문서의 그림, 영상, 표, 수치는 모두 저장소의 코드가 만든 것입니다. 렌더링은 기준 부품의 STEP을
@@ -131,61 +145,61 @@ three.js로, 도면은 같은 BRep에서 은선 제거 투영으로, 화면은 �
 형식, 기준 부품 10종, 사양 판정기, 도면 생성기, 웹 앱)은 자동 테스트로 확인했습니다. 실제 Claude·Grok API로 10종을 생성한
 결과는 이 문서의 벤치마크 쪽과 각 부품 쪽에 있습니다.</p></div>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>개요</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>3</span></div><h1>무엇을 하는 프로그램인가</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>02</b>개요</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>03 / 24</span></div><h1>무엇을 하는 프로그램인가</h1>
 <p class="lead">CAD Agent는 부품 설명을 받아 AI 모델에게 CadQuery 스크립트를 쓰게 하고, 그 스크립트를 실제로 실행해
 나온 형상을 검사합니다. 모델은 “만들었다”고 주장할 수 없고, 실행 결과를 통보받을 뿐입니다.</p>
 <figure><svg class="fig" viewBox="0 0 1000 300" role="img" aria-label="부품 설명이 AI 모델, 로컬 실행기, 형상 검사를 거쳐 결과 파일이 되고, 실패하면 오류 근거와 함께 모델로 되돌아가며, 결과는 손계산으로 검증한 레퍼런스와 지문으로 비교되어 판정된다">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor">
-<rect x="20.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<rect x="20.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="95.0" y="82" font-size="15" font-weight="700" text-anchor="middle">부품 설명</text>
-<text x="95.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">문장 또는</text>
-<text x="95.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">치수 적힌 스케치 사진</text>
-<rect x="222.5" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="95.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">문장 또는</text>
+<text x="95.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">치수 적힌 스케치 사진</text>
+<rect x="222.5" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="297.5" y="82" font-size="15" font-weight="700" text-anchor="middle">AI 모델</text>
-<text x="297.5" y="104" font-size="12" text-anchor="middle" fill="#3a444f">Claude · Grok</text>
-<text x="297.5" y="121" font-size="12" text-anchor="middle" fill="#3a444f">CadQuery 코드 작성</text>
-<rect x="425.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="297.5" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">Claude · Grok</text>
+<text x="297.5" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">CadQuery 코드 작성</text>
+<rect x="425.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="500.0" y="82" font-size="15" font-weight="700" text-anchor="middle">로컬 실행기</text>
-<text x="500.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">AST 검사 · 별도 프로세스</text>
-<text x="500.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">시간 · 메모리 제한</text>
-<rect x="627.5" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="500.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">AST 검사 · 별도 프로세스</text>
+<text x="500.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">시간 · 메모리 제한</text>
+<rect x="627.5" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="702.5" y="82" font-size="15" font-weight="700" text-anchor="middle">형상 검사</text>
-<text x="702.5" y="104" font-size="12" text-anchor="middle" fill="#3a444f">솔리드 1개 · BRep 유효</text>
-<text x="702.5" y="121" font-size="12" text-anchor="middle" fill="#3a444f">메쉬 수밀 · 체적 일치</text>
-<rect x="830.0" y="52" width="150" height="84" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
+<text x="702.5" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">솔리드 1개 · BRep 유효</text>
+<text x="702.5" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">메쉬 수밀 · 체적 일치</text>
+<rect x="830.0" y="52" width="150" height="84" fill="#fff" stroke="currentColor" stroke-width="1.4"/>
 <text x="905.0" y="82" font-size="15" font-weight="700" text-anchor="middle">결과 파일</text>
-<text x="905.0" y="104" font-size="12" text-anchor="middle" fill="#3a444f">STEP · STL</text>
-<text x="905.0" y="121" font-size="12" text-anchor="middle" fill="#3a444f">CadQuery .py</text>
+<text x="905.0" y="104" font-size="12" text-anchor="middle" fill="#3a3e44">STEP · STL</text>
+<text x="905.0" y="121" font-size="12" text-anchor="middle" fill="#3a3e44">CadQuery .py</text>
 <line x1="172.0" y1="94.0" x2="219.5" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="196.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">요청</text>
+<text x="196.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">요청</text>
 <line x1="374.5" y1="94.0" x2="422.0" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="398.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">코드</text>
+<text x="398.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">코드</text>
 <line x1="577.0" y1="94.0" x2="624.5" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="601.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">형상</text>
+<text x="601.25" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">형상</text>
 <line x1="779.5" y1="94.0" x2="827.0" y2="94.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
-<text x="803.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#69737e">통과</text>
-<path d="M500.0 138 V162 M702.5 138 V162 H297.5 V140" fill="none" stroke="#d9480f" stroke-width="1.8" marker-end="url(#aha)"/>
-<text x="500.0" y="180" font-size="12.5" text-anchor="middle" fill="#d9480f" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 (기본 3회)</text>
+<text x="803.75" y="87.0" font-size="11.5" text-anchor="middle" fill="#595e65">통과</text>
+<path d="M500.0 138 V162 M702.5 138 V162 H297.5 V140" fill="none" stroke="#b84300" stroke-width="1.8" marker-end="url(#aha)"/>
+<text x="500.0" y="180" font-size="12.5" text-anchor="middle" fill="#b84300" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 (기본 3회)</text>
 <path d="M702.5 50 V28 H297.5 V48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
-<text x="500.0" y="22" font-size="12" text-anchor="middle" fill="#3a444f">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>
-<rect x="425.0" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="500.0" y="22" font-size="12" text-anchor="middle" fill="#3a3e44">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>
+<rect x="425.0" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="500.0" y="238" font-size="14" font-weight="700" text-anchor="middle">레퍼런스 10종</text>
-<text x="500.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">손계산 = CAD 체적</text>
-<rect x="627.5" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="500.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">손계산 = CAD 체적</text>
+<rect x="627.5" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="702.5" y="238" font-size="14" font-weight="700" text-anchor="middle">지문 비교</text>
-<text x="702.5" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">체적 · 면적 · 관성 · 외형</text>
-<text x="702.5" y="274" font-size="11.5" text-anchor="middle" fill="#3a444f">구멍 · 배치 · 특징 치수</text>
-<rect x="830.0" y="212" width="150" height="72" rx="3" fill="#f2f4f6" stroke="currentColor" stroke-width="1"/>
+<text x="702.5" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">체적 · 면적 · 관성 · 외형</text>
+<text x="702.5" y="274" font-size="11.5" text-anchor="middle" fill="#3a3e44">구멍 · 배치 · 특징 치수</text>
+<rect x="830.0" y="212" width="150" height="72" fill="#f0f0ec" stroke="currentColor" stroke-width="1"/>
 <text x="905.0" y="238" font-size="14" font-weight="700" text-anchor="middle">판정</text>
-<text x="905.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a444f">match · near · differs</text>
+<text x="905.0" y="258" font-size="11.5" text-anchor="middle" fill="#3a3e44">match · near · differs</text>
 <line x1="577.0" y1="248" x2="624.5" y2="248" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
 <line x1="779.5" y1="248" x2="827.0" y2="248" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
 <path d="M905.0 138 V190 H702.5 V209" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>
-<text x="897.0" y="184" font-size="11.5" text-anchor="end" fill="#69737e">모델이 만든 STEP</text>
+<text x="897.0" y="184" font-size="11.5" text-anchor="end" fill="#595e65">모델이 만든 STEP</text>
 <text x="20.0" y="234" font-size="13" font-weight="700">벤치마크 채점</text>
-<text x="20.0" y="254" font-size="11.5" fill="#3a444f">bench.py · verify.py</text>
-<text x="20.0" y="272" font-size="11.5" fill="#3a444f">10개 프롬프트, 위치·축 방향 무관</text>
+<text x="20.0" y="254" font-size="11.5" fill="#3a3e44">bench.py · verify.py</text>
+<text x="20.0" y="272" font-size="11.5" fill="#3a3e44">10개 프롬프트, 위치·축 방향 무관</text>
 </g></svg><figcaption>그림 1. 위: 에이전트 루프. 모델이 쓴 코드는 로컬에서 실행되고, 실패하거나 형상 검사에
 걸리면 오류 근거와 함께 모델에게 돌아갑니다. 아래: 벤치마크는 결과 STEP을 손계산으로 검증한 레퍼런스와 비교해 판정합니다.</figcaption></figure>
 <h2>단계별 동작</h2>
@@ -206,7 +220,7 @@ three.js로, 도면은 같은 BRep에서 은선 제거 투영으로, 화면은 �
 <tr><td class="k"><code>tools/render3d/</code></td><td>three.js 렌더링과 회전 영상(MP4)</td></tr>
 <tr><td class="k"><code>tools/build_docs.py</code></td><td>이 설명서·카탈로그와 포트폴리오를 저장소 데이터로 다시 생성</td></tr></tbody></table>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>설치</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>4</span></div><h1>설치와 첫 실행</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>03</b>설치</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>04 / 24</span></div><h1>설치와 첫 실행</h1>
 <p class="lead">Python 3.11 이상이 필요합니다(3.13에서 테스트). CadQuery(OpenCASCADE)는 큰 패키지라 처음 설치에 몇 분 걸릴 수 있습니다.</p>
 <h2>설치</h2>
 <pre>git clone https://github.com/edeng-a/grok-cad-agent.git
@@ -231,7 +245,7 @@ python bench.py --references       <span class="c"># 기준 부품 10종 실행 
 <p>렌더링·화면 캡처·PDF는 Node.js 18 이상과 Playwright(Chromium)가 필요합니다. 부품 설계나 에이전트 실행에는 필요 없습니다.
 명령은 부록의 ‘문서 다시 만들기’에 있습니다.</p>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>API 키</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>5</span></div><h1>API 키와 모델 설정</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>04</b>API 키</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>05 / 24</span></div><h1>API 키와 모델 설정</h1>
 <p class="lead">기본 공급자는 Claude입니다. Grok도 같은 방식으로 쓸 수 있고, 키가 없으면 데모 모드로만 동작합니다.</p>
 <h2>Claude</h2>
 <ol class="steps">
@@ -261,7 +275,7 @@ SDK가 로그인 정보를 자동으로 찾습니다. <span class="small">설치
 <tr><td><code>CAD_TIMEOUT_S</code> · <code>CAD_MEMORY_MB</code></td><td>90 · 4096</td><td>스크립트 1회 실행의 시간·메모리 한도</td></tr>
 <tr><td><code>CAD_CLAUDE_PRICE_*</code> · <code>XAI_PRICE_*</code></td><td>표준 단가</td><td>비용 추정 표시용 단가 (USD/100만 토큰)</td></tr></tbody></table>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>웹 앱</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>6</span></div><h1>웹 앱 사용법</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>05</b>웹 앱</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>06 / 24</span></div><h1>웹 앱 사용법</h1>
 <p class="lead"><code>streamlit run app.py</code>를 실행하고 브라우저에서 <code>http://localhost:8501</code>을 엽니다.
 키가 없으면 데모 모드로 시작합니다.</p>
 <figure><div class="crop" style="height:66mm"><img src="media/ui/demo-01-start.png" alt="웹 앱 첫 화면" class=""></div>
@@ -280,7 +294,7 @@ SDK가 로그인 정보를 자동으로 찾습니다. <span class="small">설치
 <li>모따기·필렛은 어느 모서리인지 씁니다(예: “네 수직 모서리에 R2”).</li>
 <li>부품 카탈로그의 각 쪽에 실제로 쓴 설명이 예시로 있습니다.</li></ul></div></div>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>웹 앱</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>7</span></div><h2 style="margin-top:0">결과 화면</h2>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>05</b>웹 앱</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>07 / 24</span></div><h2 style="margin-top:0">결과 화면</h2>
 <figure><img src="media/ui/demo-03-result.png" alt="결과 화면" class="shot">
 <figcaption>그림 4. 시도 수, 걸린 시간, API 비용 추정, 체적. 3D 뷰어는 드래그로 회전, 휠로 확대합니다. 오른쪽 ‘Geometry check’ 표는
 바운딩 박스, 체적, 표면적, 솔리드 수, BRep 유효성, 메쉬 수밀성, 메쉬·BRep 체적 차이입니다. 아래 버튼으로 STL·STEP·스크립트를 받습니다.</figcaption></figure>
@@ -288,7 +302,7 @@ SDK가 로그인 정보를 자동으로 찾습니다. <span class="small">설치
 <figcaption>그림 5. ‘Self-correction timeline’은 시도마다 모델의 설명, 실패한 줄, 되돌려 보낸 힌트를, ‘Run log’는 도구 호출과
 실행 결과를 순서대로 보여 줍니다. 데모 화면이라 한 번에 성공한 기록입니다. 화면 녹화: <code>docs/media/ui/demo-walkthrough.mp4</code></figcaption></figure>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>명령줄</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>8</span></div><h1>명령줄 사용법</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>06</b>명령줄</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>08 / 24</span></div><h1>명령줄 사용법</h1>
 <p class="lead">웹 앱과 같은 루프를 터미널에서 돌립니다. 결과는 <code>outputs/</code>(또는 <code>--out</code>)에
 <code>part.step</code>, <code>part.stl</code>, <code>part.py</code>로 저장되고, 수정한 시도는 <code>part_try2.*</code>처럼 남습니다.</p>
 <pre>python agent.py "Round flange: Ø120 x 12 mm plate with a raised hub Ø70 x 8 mm ..."
@@ -312,7 +326,7 @@ python agent.py --demo flange --json      <span class="c"># 키 없이, 마지�
 <li><b>도면</b> — <code>python tools/drawing.py part.step -o part.svg --title "브래킷" --material SS275 --png part.png</code>로 3각법 도면을 만듭니다.
 치수는 외형만 자동으로 넣고, 구멍은 구멍표로 정리합니다.</li></ul>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>벤치마크</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>9</span></div><h1>벤치마크와 사양 판정</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>07</b>벤치마크</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>09 / 24</span></div><h1>벤치마크와 사양 판정</h1>
 <p class="lead">‘빌드된다’와 ‘맞는 부품이다’는 다릅니다. 벤치마크는 10개 부품 설명을 모델에게 주고, 나온 STEP을 손계산으로 검증한
 레퍼런스와 비교해 판정합니다. 비교는 위치와 축 방향에 무관한 지문(fingerprint)으로 합니다.</p>
 <pre>python bench.py --references                    <span class="c"># API 없이: 레퍼런스 10종으로 도구 점검</span>
@@ -330,12 +344,12 @@ python verify.py my_part.step flange            <span class="c"># 아무 STEP이
 <h2>판정기 점검: 일부러 틀린 부품</h2>
 <p>레퍼런스 스크립트의 한 줄을 바꿔 ‘모델이 낼 법한 실수’를 만들고 채점했습니다. 아래 판정은 이 문서를 만들 때 실제로 계산한 값입니다
 (9/9건 의도한 판정).</p>
-<table><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th><th>판정 근거</th></tr></thead><tbody><tr><td class='nw'>L 브래킷</td><td>같은 브래킷을 다른 위치·방향으로 모델링</td><td><span class="chip match">match · 일치</span></td><td class='small'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 배치를 45° 돌려 모델링 (같은 부품)</td><td><span class="chip match">match · 일치</span></td><td class='small'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>L 브래킷</td><td>다리 윗면 C1 모따기 누락</td><td><span class="chip near">near · 근접</span></td><td class='small'>면 구성이 다름, 체적 +0.14 %</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>수직 모서리 R2 대신 R3</td><td><span class="chip near">near · 근접</span></td><td class='small'>필렛·원통 반지름이 다름, 체적 −0.07 %</td></tr><tr><td class='nw'>608 베어링 블록</td><td>베어링 시트 깊이 7 mm 대신 8 mm</td><td><span class="chip near">near · 근접</span></td><td class='small'>체적 −0.61 %</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 PCD 90 대신 92</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 위치가 다름</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>고정 구멍 Ø4.5 대신 Ø3.4</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 지름·개수가 다름, 체적 +0.42 %</td></tr><tr><td class='nw'>파이프 클램프 (반쪽)</td><td>볼트 구멍 Ø6.6 대신 Ø5 (탭 드릴 지름과 혼동)</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>구멍 지름·개수가 다름, 체적 +0.53 %</td></tr><tr><td class='nw'>L 브래킷</td><td>떨어진 덩어리가 하나 더 생김 (솔리드 2개)</td><td><span class="chip differs">differs · 불일치</span></td><td class='small'>솔리드가 1개가 아님, 체적 +0.33 %</td></tr></tbody></table>
+<table><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th><th>판정 근거</th></tr></thead><tbody><tr><td class='nw'>L 브래킷</td><td>같은 브래킷을 다른 위치·방향으로 모델링</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 배치를 45° 돌려 모델링 (같은 부품)</td><td><span class="chip match">match · 일치</span></td><td style='color:var(--ink3)'>체적·면적·관성·외형·구멍 배치·특징 치수가 모두 같음</td></tr><tr><td class='nw'>L 브래킷</td><td>다리 윗면 C1 모따기 누락</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>면 구성이 다름, 체적 +0.14 %</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>수직 모서리 R2 대신 R3</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>필렛·원통 반지름이 다름, 체적 −0.07 %</td></tr><tr><td class='nw'>608 베어링 블록</td><td>베어링 시트 깊이 7 mm 대신 8 mm</td><td><span class="chip near">near · 근접</span></td><td style='color:var(--ink3)'>체적 −0.61 %</td></tr><tr><td class='nw'>4공 플랜지</td><td>볼트 구멍 PCD 90 대신 92</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 위치가 다름</td></tr><tr><td class='nw'>NEMA 17 모터 마운트 플레이트</td><td>고정 구멍 Ø4.5 대신 Ø3.4</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.42 %</td></tr><tr><td class='nw'>파이프 클램프 (반쪽)</td><td>볼트 구멍 Ø6.6 대신 Ø5 (탭 드릴 지름과 혼동)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>구멍 지름·개수가 다름, 체적 +0.53 %</td></tr><tr><td class='nw'>L 브래킷</td><td>떨어진 덩어리가 하나 더 생김 (솔리드 2개)</td><td><span class="chip differs">differs · 불일치</span></td><td style='color:var(--ink3)'>솔리드가 1개가 아님, 체적 +0.33 %</td></tr></tbody></table>
 <h2>벤치마크 결과</h2>
 <table><thead><tr><th>실행</th><th class='num'>빌드 성공</th><th class='num'>사양 일치</th><th class='num'>첫 시도 성공</th><th class='num'>비용</th></tr></thead><tbody><tr><td>손으로 쓴 레퍼런스 (도구 점검)</td><td class='num'>10/10</td><td class='num'>10/10</td><td class='num'>-</td><td class='num'>$0</td></tr><tr><td>Claude claude-opus-5-5 · high <span class='small'>(2026-12-13)</span></td><td class='num'>10/10</td><td class='num'>10/10 <span class='small'>(근접 0)</span></td><td class='num'>9/10</td><td class='num'>$0.41</td></tr></tbody></table>
 <p class="small">‘첫 시도 성공’은 자기 수정 없이 처음 실행한 스크립트가 빌드된 부품 수, 비용은 응답의 토큰 사용량과 표준 단가로 계산한 추정치입니다.</p>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>비용·데이터·안전</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>10</span></div><h1>비용, 데이터, 안전</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>08</b>비용·데이터·안전</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>10 / 24</span></div><h1>비용, 데이터, 안전</h1>
 <h2 style="margin-top:2mm">비용 (추정)</h2>
 <p>비용의 대부분은 출력 토큰(생각 포함)입니다. 시도 한 번은 입력 약 1,500~4,000 토큰(시스템 프롬프트, 도구 정의, 설명, 이전 시도)과
 출력 수천 토큰(생각, 코드 약 600~1,000 토큰)입니다. 시스템 프롬프트와 도구 정의는 프롬프트 캐시로 다시 읽어 입력 비용을 줄입니다.</p>
@@ -358,7 +372,7 @@ import는 정확히 cadquery·math·numpy만 되고(하위 모듈 불가), <code
 모든 스크립트를 네트워크가 없는 별도 사용자 네임스페이스에서 실행하며, 접근 코드·동시 실행·시간당 실행 제한을 겁니다.
 전용 계정이나 VM, HTTPS 리버스 프록시 뒤에서 운영하고, 자세한 절차와 남는 위험은 저장소의 <code>SECURITY.md</code>를 보세요.</p>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>문제 해결</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>11</span></div><h1>문제 해결</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i></div><div class="seclabel"><b>09</b>문제 해결</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>11 / 24</span></div><h1>문제 해결</h1>
 <table><thead><tr><th style="width:36%">증상</th><th>원인과 조치</th></tr></thead><tbody>
 <tr><td>“Cannot reach Claude … authentication”</td><td>로그인·키가 없습니다. <code>ant auth login</code>을 하거나 <code>.env</code>의 <code>ANTHROPIC_API_KEY</code>를 확인합니다.
 벤치마크는 이 단계에서 멈추고 토큰을 쓰지 않습니다.</td></tr>
@@ -377,14 +391,14 @@ import는 정확히 cadquery·math·numpy만 되고(하위 모듈 불가), <code
 <p>Claude Code가 자신의 <code>/login</code>이 곧 만료되거나 만료되었다고 알리면, 계속하기 전에 <code>/login</code>을 먼저 하세요. 그러지 않으면
 Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환해, 그때까지의 대화를 Console 조직으로 보내고 그 조직에 요금이 청구될 수 있습니다.</p>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>12</span></div><h1>부품 카탈로그</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>12 / 24</span></div><h1>부품 카탈로그</h1>
 <p class="lead">벤치마크에 쓰는 기준 부품 10종입니다. 각 부품은 설명(프롬프트), 손으로 쓴 CadQuery 레퍼런스, 손계산 체적
 세 가지가 서로 맞아야 기준으로 인정됩니다. 질량은 손계산 체적 × 밀도입니다.</p>
 <table class="ovw"><thead><tr><th></th><th>부품</th><th>재질</th><th class="num">질량</th><th class="num">외형</th>
 <th>구멍</th><th>레퍼런스</th><th>라이브</th></tr></thead><tbody><tr><td><div class="rnd"><img src="media/parts/l_bracket.png" alt="L 브래킷" class="" style="transform:scale(1.22)"></div></td><td><b>L 브래킷</b><br><span class='small'>L-bracket · <code>l_bracket</code></span></td><td class='small nw'>SS275</td><td class='num'>296.5 g</td><td class='num small'>80 × 54 × 50 mm</td><td class='small'>Ø4.5 × 6</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/shaft_collar.png" alt="단차 축 칼라" class="" style="transform:scale(1.22)"></div></td><td><b>단차 축 칼라</b><br><span class='small'>Stepped shaft collar · <code>shaft_collar</code></span></td><td class='small nw'>S45C</td><td class='num'>72.3 g</td><td class='num small'>30 × 30 × 20 mm</td><td class='small'>Ø12</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/flange.png" alt="4공 플랜지" class="" style="transform:scale(1.22)"></div></td><td><b>4공 플랜지</b><br><span class='small'>4-hole flange · <code>flange</code></span></td><td class='small nw'>SS275</td><td class='num'>1,048.3 g</td><td class='num small'>120 × 120 × 20 mm</td><td class='small'>Ø14 × 4, Ø40</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/motor_mount.png" alt="NEMA 17 모터 마운트 플레이트" class="" style="transform:scale(1.22)"></div></td><td><b>NEMA 17 모터 마운트 플레이트</b><br><span class='small'>NEMA 17 motor mount plate · <code>motor_mount</code></span></td><td class='small nw'>A6061-T6</td><td class='num'>140.8 g</td><td class='num small'>100 × 70 × 8 mm</td><td class='small'>Ø3.4 × 4, Ø4.5 × 4, Ø22</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/bearing_block.png" alt="608 베어링 블록" class="" style="transform:scale(1.22)"></div></td><td><b>608 베어링 블록</b><br><span class='small'>Bearing block (608) · <code>bearing_block</code></span></td><td class='small nw'>A6061-T6</td><td class='num'>79.2 g</td><td class='num small'>60 × 30 × 20 mm</td><td class='small'>Ø6.6 × 2, Ø16, Ø22</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/vbelt_pulley.png" alt="V벨트 풀리 (단순화)" class="" style="transform:scale(1.22)"></div></td><td><b>V벨트 풀리 (단순화)</b><br><span class='small'>V-belt pulley (simplified) · <code>vbelt_pulley</code></span></td><td class='small nw'>A6061-T6</td><td class='num'>237.6 g</td><td class='num small'>80 × 80 × 20 mm</td><td class='small'>Ø12</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/pipe_clamp.png" alt="파이프 클램프 (반쪽)" class="" style="transform:scale(1.22)"></div></td><td><b>파이프 클램프 (반쪽)</b><br><span class='small'>Pipe clamp half · <code>pipe_clamp</code></span></td><td class='small nw'>SS275</td><td class='num'>342.4 g</td><td class='num small'>110 × 40 × 35 mm</td><td class='small'>Ø6.6 × 2</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/gear_blank.png" alt="기어 블랭크" class="" style="transform:scale(1.22)"></div></td><td><b>기어 블랭크</b><br><span class='small'>Gear blank · <code>gear_blank</code></span></td><td class='small nw'>S45C</td><td class='num'>167.7 g</td><td class='num small'>60 × 60 × 12 mm</td><td class='small'>Ø20</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/hinge_leaf.png" alt="힌지 리프" class="" style="transform:scale(1.22)"></div></td><td><b>힌지 리프</b><br><span class='small'>Hinge leaf · <code>hinge_leaf</code></span></td><td class='small nw'>STS304</td><td class='num'>43.1 g</td><td class='num small'>60 × 33 × 6 mm</td><td class='small'>Ø3, Ø3.4 × 4</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr><tr><td><div class="rnd"><img src="media/parts/enclosure_lid.png" alt="인클로저 뚜껑" class="" style="transform:scale(1.22)"></div></td><td><b>인클로저 뚜껑</b><br><span class='small'>Enclosure lid · <code>enclosure_lid</code></span></td><td class='small nw'>ABS</td><td class='num'>58.8 g</td><td class='num small'>120 × 80 × 19 mm</td><td class='small'>Ø2.5 × 4</td><td><span class="chip match">match · 일치</span></td><td><span class="chip match">match · 일치</span></td></tr></tbody></table>
 <p class="small">‘레퍼런스’는 레퍼런스 스크립트를 벤치마크 경로로 실행해 스스로와 비교한 결과(도구 점검), ‘라이브’는 실제 AI 모델이 만든 부품의 판정입니다.</p>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>13</span></div><div class="top"><div><div class="no">No. 1<span class="en">L-bracket · l_bracket</span></div><h1>L 브래킷</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>13 / 24</span></div><div class="top"><div><div class="no">No. 01<span class="en">L-bracket</span></div><h1>L 브래킷</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/l_bracket.png" alt="L 브래킷 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -395,13 +409,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>80 × 54 × 50 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø4.5 × 6</td></tr>
 <tr><td class="k">면 구성</td><td>평면 12 · 원통 6</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 19 s · 출력 1,342 토큰 · $0.044</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 19 s · 출력 1,342 토큰 · $0.044</span></td></tr></tbody></table></div>
 <img src="media/drawings/l_bracket.svg" alt="L 브래킷 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>베이스 판 80 × 50 × 6</td><td class='num'>24,000.00</td></tr><tr><td>다리 (베이스 위) 6 × 50 × 48</td><td class='num'>14,400.00</td></tr><tr><td>구멍 6 × Ø4.5 × 6</td><td class='num'>−572.56</td></tr><tr><td>다리 윗면 C1 모따기: 쐐기 ½c² × 둘레 112 − 모서리 4 × ⅓c³</td><td class='num'>−54.67</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>37,772.778</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>37,772.778</td></tr><tr class='sub'><td>|차이|</td><td class='num'>1.6 × 10⁻¹⁰</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">Ø4.5는 M4 볼트용 ISO 273 중급(medium) 관통 구멍. 다리 윗면 모서리 1 mm 모따기로 날카로운 모서리를 제거.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">L-bracket: base plate 80 x 50 x 6 mm with an upright leg, 6 mm thick, at one end, 54 mm tall overall. 4x Ø4.5 (M4 clearance) holes through the base, centres 12 mm from each end of the part and 30 mm apart across the width; 2x Ø4.5 holes through the leg, 30 mm apart, centres 30 mm above the underside of the base. 1 mm chamfer on the four top edges of the leg.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>14</span></div><div class="top"><div><div class="no">No. 2<span class="en">Stepped shaft collar · shaft_collar</span></div><h1>단차 축 칼라</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>14 / 24</span></div><div class="top"><div><div class="no">No. 02<span class="en">Stepped shaft collar</span></div><h1>단차 축 칼라</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/shaft_collar.png" alt="단차 축 칼라 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -412,13 +426,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>30 × 30 × 20 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø12</td></tr>
 <tr><td class="k">면 구성</td><td>평면 3 · 원통 3 · 원뿔 6</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 16 s · 출력 1,355 토큰 · $0.036</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 16 s · 출력 1,355 토큰 · $0.036</span></td></tr></tbody></table></div>
 <img src="media/drawings/shaft_collar.svg" alt="단차 축 칼라 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>Ø30 × 12 + Ø22 × 8</td><td class='num'>11,523.36</td></tr><tr><td>보어 Ø12 × 20</td><td class='num'>−2,261.95</td></tr><tr><td>C0.6 바깥 모서리 3곳 (R15, R15, R11), Pappus</td><td class='num'>−45.69</td></tr><tr><td>C0.6 보어 입구 2곳 (R6), Pappus</td><td class='num'>−14.02</td></tr><tr><td>C0.6 단차 안쪽 모서리 (R11, 살 추가)</td><td class='num'>12.67</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>9,214.367</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>9,214.367</td></tr><tr class='sub'><td>|차이|</td><td class='num'>6.3 × 10⁻¹⁰</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">축 방향 위치 결정용 칼라. 단차 안쪽 모서리의 0.6 mm 모따기는 살을 더해 응력 집중을 줄이는 쪽으로 작용(Pappus 계산에서 +12.7 mm³).</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Stepped shaft collar, 20 mm long overall: Ø30 for the first 12 mm, Ø22 for the remaining 8 mm, a Ø12 bore all the way through, and a 0.6 mm chamfer on every circular edge (including the inside corner of the step).</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>15</span></div><div class="top"><div><div class="no">No. 3<span class="en">4-hole flange · flange</span></div><h1>4공 플랜지</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>15 / 24</span></div><div class="top"><div><div class="no">No. 03<span class="en">4-hole flange</span></div><h1>4공 플랜지</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/flange.png" alt="4공 플랜지 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -429,13 +443,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>120 × 120 × 20 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø14 × 4, Ø40</td></tr>
 <tr><td class="k">면 구성</td><td>평면 3 · 원통 7 · 원뿔 14</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 20 s · 출력 1,304 토큰 · $0.034</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 20 s · 출력 1,304 토큰 · $0.034</span></td></tr></tbody></table></div>
 <img src="media/drawings/flange.svg" alt="4공 플랜지 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>판 Ø120 × 12 + 허브 Ø70 × 8</td><td class='num'>166,504.41</td></tr><tr><td>보어 Ø40 × 20</td><td class='num'>−25,132.74</td></tr><tr><td>볼트 구멍 4 × Ø14 × 12</td><td class='num'>−7,389.03</td></tr><tr><td>C0.8 바깥 모서리 (R60 × 2, R35)</td><td class='num'>−310.04</td></tr><tr><td>C0.8 구멍 입구 (R20 × 2, R7 × 8)</td><td class='num'>−198.38</td></tr><tr><td>C0.8 허브 뿌리 (R35, 살 추가)</td><td class='num'>70.91</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>133,545.133</td></tr><tr class='sub'><td>|차이|</td><td class='num'>7.8 × 10⁻⁹</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">Ø14는 M12 볼트용 ISO 273 중급 관통 구멍(13.5)보다 약간 큰 여유 구멍. PCD 90, 45° 등분.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Round flange: Ø120 x 12 mm plate with a raised hub Ø70 x 8 mm on one face (20 mm overall), a Ø40 bore through both, 4x Ø14 through holes on a 90 mm bolt circle at 45°, 135°, 225° and 315°, and a 0.8 mm chamfer on every circular edge (including the hub root and both ends of every hole).</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>16</span></div><div class="top"><div><div class="no">No. 4<span class="en">NEMA 17 motor mount plate · motor_mount</span></div><h1>NEMA 17 모터 마운트 플레이트</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>16 / 24</span></div><div class="top"><div><div class="no">No. 04<span class="en">NEMA 17 motor mount plate</span></div><h1>NEMA 17 모터 마운트 플레이트</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/motor_mount.png" alt="NEMA 17 모터 마운트 플레이트 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -446,13 +460,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>100 × 70 × 8 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø3.4 × 4, Ø4.5 × 4, Ø22</td></tr>
 <tr><td class="k">면 구성</td><td>평면 6 · 원통 13</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 13 s · 출력 905 토큰 · $0.024</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 13 s · 출력 905 토큰 · $0.024</span></td></tr></tbody></table></div>
 <img src="media/drawings/motor_mount.svg" alt="NEMA 17 모터 마운트 플레이트 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>판 100 × 70 × 8, 모서리 R2 4곳 (− (4 − π)·R² · t)</td><td class='num'>55,972.53</td></tr><tr><td>파일럿 구멍 Ø22</td><td class='num'>−3,041.06</td></tr><tr><td>모터 나사 구멍 4 × Ø3.4</td><td class='num'>−290.53</td></tr><tr><td>고정 구멍 4 × Ø4.5</td><td class='num'>−508.94</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>52,131.997</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>52,131.997</td></tr><tr class='sub'><td>|차이|</td><td class='num'>5.8 × 10⁻¹¹</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">NEMA 17 규격: 파일럿 보스 Ø22, 체결 피치 31 mm 정사각, M3 나사. Ø3.4/Ø4.5는 ISO 273 중급 관통 구멍(M3/M4).</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">NEMA 17 motor mount plate, 100 x 70 x 8 mm, all holes through: a Ø22 hole in the centre for the motor&#x27;s pilot boss, 4x Ø3.4 holes on a 31 x 31 mm square centred on it (M3 motor screws), 4x Ø4.5 mounting holes with centres 8 mm in from both adjacent edges, and R2 fillets on the four vertical corner edges.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>17</span></div><div class="top"><div><div class="no">No. 5<span class="en">Bearing block (608) · bearing_block</span></div><h1>608 베어링 블록</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>17 / 24</span></div><div class="top"><div><div class="no">No. 05<span class="en">Bearing block (608)</span></div><h1>608 베어링 블록</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/bearing_block.png" alt="608 베어링 블록 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -463,13 +477,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>60 × 30 × 20 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø6.6 × 2, Ø16, Ø22</td></tr>
 <tr><td class="k">면 구성</td><td>평면 7 · 원통 4 · 원뿔 1</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 18 s · 출력 1,467 토큰 · $0.038</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 18 s · 출력 1,467 토큰 · $0.038</span></td></tr></tbody></table></div>
 <img src="media/drawings/bearing_block.svg" alt="608 베어링 블록 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>블록 60 × 30 × 20</td><td class='num'>36,000.00</td></tr><tr><td>베어링 시트 Ø22 × 7</td><td class='num'>−2,660.93</td></tr><tr><td>릴리프 구멍 Ø16 × 13</td><td class='num'>−2,613.81</td></tr><tr><td>볼트 구멍 2 × Ø6.6 × 20</td><td class='num'>−1,368.48</td></tr><tr><td>시트 입구 C1 (R11), Pappus</td><td class='num'>−35.60</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>29,321.183</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>29,321.183</td></tr><tr class='sub'><td>|차이|</td><td class='num'>4.4 × 10⁻¹¹</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">608 베어링(8×22×7) 외륜 시트. 실제 도면이라면 Ø22 H7(또는 J7) 공차와 표면거칠기를 지정. Ø16 릴리프는 외륜만 단에 닿고 내륜(약 Ø12)은 자유롭게 돌도록 한 치수.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Bearing block for a 608 bearing: rectangular block 60 x 30 x 20 mm (length x width x height). From the centre of the top face: a Ø22 bearing seat 7 mm deep, continued by a Ø16 hole through the rest of the block. 2x Ø6.6 vertical through holes for M6 bolts on the length centre line, 22 mm either side of the seat axis. 1 mm x 45° chamfer on the top edge of the bearing seat.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>18</span></div><div class="top"><div><div class="no">No. 6<span class="en">V-belt pulley (simplified) · vbelt_pulley</span></div><h1>V벨트 풀리 (단순화)</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>18 / 24</span></div><div class="top"><div><div class="no">No. 06<span class="en">V-belt pulley (simplified)</span></div><h1>V벨트 풀리 (단순화)</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/vbelt_pulley.png" alt="V벨트 풀리 (단순화) 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -480,13 +494,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>80 × 80 × 20 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø12</td></tr>
 <tr><td class="k">면 구성</td><td>평면 5 · 원통 4 · 원뿔 4</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 18 s · 출력 1,229 토큰 · $0.033</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 18 s · 출력 1,229 토큰 · $0.033</span></td></tr></tbody></table></div>
 <img src="media/drawings/vbelt_pulley.svg" alt="V벨트 풀리 (단순화) 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>원판 Ø80 × 20</td><td class='num'>100,530.96</td></tr><tr><td>보어 Ø12 × 20</td><td class='num'>−2,261.95</td></tr><tr><td>키홈 4 × (7.8 − 원호), 원형 활꼴 적분</td><td class='num'>−153.04</td></tr><tr><td>림 C1 2곳 (R40), Pappus</td><td class='num'>−249.23</td></tr><tr><td>사다리꼴 홈 42 mm² × 2π × 도심 R37.429, Pappus</td><td class='num'>−9,877.17</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>87,989.575</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>87,989.575</td></tr><tr class='sub'><td>|차이|</td><td class='num'>3.9 × 10⁻⁹</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">키홈은 KS B 1311(평행 키) 4×4 키, 축 지름 10~12 mm 구간의 보스 쪽 깊이 t2 = 1.8 mm를 적용(6 + 1.8 = 7.8). 홈은 단순화한 사다리꼴(실제 V벨트 홈은 벨트 형식과 풀리 지름에 따라 34~38° 홈 각도를 사용).</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Simplified V-belt pulley: Ø80 x 20 mm wide disc with a Ø12 bore. One groove around the rim, centred on the width: symmetric trapezoid 10 mm wide at the Ø80 surface, 6 mm deep, 4 mm wide flat bottom. Keyway in the bore: 4 mm wide, through the full width, its flat 7.8 mm from the bore axis. 1 mm x 45° chamfer on both outer rim edges.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>19</span></div><div class="top"><div><div class="no">No. 7<span class="en">Pipe clamp half · pipe_clamp</span></div><h1>파이프 클램프 (반쪽)</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>19 / 24</span></div><div class="top"><div><div class="no">No. 07<span class="en">Pipe clamp half</span></div><h1>파이프 클램프 (반쪽)</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/pipe_clamp.png" alt="파이프 클램프 (반쪽) 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -497,13 +511,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>110 × 40 × 35 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø6.6 × 2</td></tr>
 <tr><td class="k">면 구성</td><td>평면 8 · 원통 4</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 17 s · 출력 1,505 토큰 · $0.039</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 17 s · 출력 1,505 토큰 · $0.039</span></td></tr></tbody></table></div>
 <img src="media/drawings/pipe_clamp.svg" alt="파이프 클램프 (반쪽) 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>반원통 셸 ½π(35² − 27²) × 40</td><td class='num'>31,164.60</td></tr><tr><td>귀 2 × (28 × 8 − 셸과 겹친 부분) × 40</td><td class='num'>12,996.61</td></tr><tr><td>볼트 구멍 2 × Ø6.6 × 8</td><td class='num'>−547.39</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>43,613.813</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>43,613.813</td></tr><tr class='sub'><td>|차이|</td><td class='num'>4.2 × 10⁻⁹</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">두 개를 마주 보게 M6 볼트(Ø6.6, ISO 273 중급)로 체결. 귀(ear) 두께 8 mm, 볼트 중심은 축에서 45 mm로 셸 바깥면에서 10 mm 띄움.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Half pipe clamp for a Ø54 pipe, 40 mm wide along the pipe: a half-cylinder shell, inner radius 27 mm, outer radius 35 mm, cut on a split plane through the pipe axis. Two flat ears, 8 mm thick, on the split plane and on the shell&#x27;s side of it, running the full 40 mm width and reaching 55 mm from the pipe axis on each side. In each ear a Ø6.6 through hole perpendicular to the split plane, centred 45 mm from the pipe axis and midway across the width.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>20</span></div><div class="top"><div><div class="no">No. 8<span class="en">Gear blank · gear_blank</span></div><h1>기어 블랭크</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>20 / 24</span></div><div class="top"><div><div class="no">No. 08<span class="en">Gear blank</span></div><h1>기어 블랭크</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/gear_blank.png" alt="기어 블랭크 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -514,13 +528,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>60 × 60 × 12 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø20</td></tr>
 <tr><td class="k">면 구성</td><td>평면 6 · 원통 3 · 원뿔 2 · 토러스 1</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 2회 시도 · 2회차 첫 성공 · 31 s · 출력 2,871 토큰 · $0.075</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>2회차 성공 · 31 s · 출력 2,871 토큰 · $0.075</span></td></tr></tbody></table></div>
 <img src="media/drawings/gear_blank.svg" alt="기어 블랭크 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>웹 Ø60 × 8 + 허브 Ø30 × 4</td><td class='num'>25,446.90</td></tr><tr><td>보어 Ø20 × 12</td><td class='num'>−3,769.91</td></tr><tr><td>키홈 6 × (12.8 − 원호) × 12</td><td class='num'>−212.55</td></tr><tr><td>림 C1 2곳 (R30), Pappus</td><td class='num'>−186.40</td></tr><tr><td>허브 뿌리 R2 필렛 (살 추가), Pappus</td><td class='num'>83.31</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>21,361.350</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>21,361.350</td></tr><tr class='sub'><td>|차이|</td><td class='num'>8.1 × 10⁻¹⁰</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">키홈은 KS B 1311 6×6 키, 축 지름 17~22 mm 구간 t2 = 2.8 mm(10 + 2.8 = 12.8). 허브 뿌리 R2 필렛은 Pappus로 +83.3 mm³.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Gear blank, one solid: Ø60 x 8 mm web with a Ø30 hub standing 4 mm proud on one face (12 mm overall), a Ø20 bore through both, and a 6 mm wide keyway through the full length with its flat 12.8 mm from the bore axis. 1 mm x 45° chamfer on both edges of the Ø60 rim, R2 fillet where the hub meets the web.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>21</span></div><div class="top"><div><div class="no">No. 9<span class="en">Hinge leaf · hinge_leaf</span></div><h1>힌지 리프</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>21 / 24</span></div><div class="top"><div><div class="no">No. 09<span class="en">Hinge leaf</span></div><h1>힌지 리프</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/hinge_leaf.png" alt="힌지 리프 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -531,13 +545,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>60 × 33 × 6 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø3, Ø3.4 × 4</td></tr>
 <tr><td class="k">면 구성</td><td>평면 9 · 원통 12 · 원뿔 4</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 20 s · 출력 1,744 토큰 · $0.045</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 20 s · 출력 1,744 토큰 · $0.045</span></td></tr></tbody></table></div>
 <img src="media/drawings/hinge_leaf.svg" alt="힌지 리프 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>판 60 × 30 × 3</td><td class='num'>5,400.00</td></tr><tr><td>틈 구간 판 절삭 (R3.5 안쪽) × 24</td><td class='num'>−244.06</td></tr><tr><td>너클 3 × Ø6 × 12 (판과 겹친 부분 제외)</td><td class='num'>707.93</td></tr><tr><td>핀 구멍 Ø3 × 36</td><td class='num'>−254.47</td></tr><tr><td>접시 구멍 4 × (Ø3.4 × 3 + 90° 원뿔대)</td><td class='num'>−171.15</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>5,438.253</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>5,438.253</td></tr><tr class='sub'><td>|차이|</td><td class='num'>1.6 × 10⁻¹⁰</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">상대 리프의 너클(Ø6)이 돌 수 있도록 틈 구간을 축에서 R3.5까지 잘라 반경 0.5 mm 간극을 확보. M3 접시머리 나사용 90° 카운터싱크 Ø6.4.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Hinge leaf: 60 x 30 x 3 mm plate. Along one 60 mm edge, three knuckles: Ø6 cylinders 12 mm long whose axis lies on that edge at mid-thickness, at 0-12, 24-36 and 48-60 mm along it. In the two gaps the plate is cut back so nothing lies within 3.5 mm of the knuckle axis. A Ø3 pin hole runs along the axis through all knuckles. 4x Ø3.4 through holes countersunk 90° to Ø6.4 on one face, centred 10 mm from the short edges and 8 mm and 20 mm from the long edge opposite the knuckles.</p></div></div>
 </section>
-<section class="page part"><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>카탈로그</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>22</span></div><div class="top"><div><div class="no">No. 10<span class="en">Enclosure lid · enclosure_lid</span></div><h1>인클로저 뚜껑</h1></div>
+<section class="page part"><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></div><div class="seclabel"><b>10</b>카탈로그</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>22 / 24</span></div><div class="top"><div><div class="no">No. 10<span class="en">Enclosure lid</span></div><h1>인클로저 뚜껑</h1></div>
 <div class="chips"><span class="chip match">손계산 = CAD</span><span class="chip match">레퍼런스 match</span><span class="chip match">match · 일치</span></div></div>
 <div class="rowa"><div class="rnd"><img src="media/parts/enclosure_lid.png" alt="인클로저 뚜껑 렌더링" class="" style="transform:scale(1.12)"></div>
 <table><tbody>
@@ -548,13 +562,13 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <tr><td class="k">외형</td><td>120 × 80 × 19 mm</td></tr>
 <tr><td class="k">구멍</td><td>Ø2.5 × 4</td></tr>
 <tr><td class="k">면 구성</td><td>평면 24 · 원통 20</td></tr>
-<tr><td class='k'>라이브</td><td>Claude claude-opus-5-5 · high: <span class="chip match">match · 일치</span> 1회 시도 · 1회차 첫 성공 · 20 s · 출력 1,778 토큰 · $0.046</td></tr></tbody></table></div>
+<tr><td class='k'>라이브</td><td><span class="chip match">match · 일치</span> Claude claude-opus-5-5 · high<br><span class='small'>첫 시도 성공 · 20 s · 출력 1,778 토큰 · $0.046</span></td></tr></tbody></table></div>
 <img src="media/drawings/enclosure_lid.svg" alt="인클로저 뚜껑 도면" class="dwg">
 <div class="rowc"><div><table class='terms'><thead><tr><th>손계산 항</th><th class='num'>mm³</th></tr></thead><tbody><tr><td>외형 120 × 80 × 19, R4</td><td class='num'>182,139.04</td></tr><tr><td>포켓 114 × 74 × 15, R1</td><td class='num'>−126,527.12</td></tr><tr><td>가스켓 단 1.5 × 2 (R2.5 윤곽 − 포켓 윤곽)</td><td class='num'>−1,136.99</td></tr><tr><td>보스 4 × Ø7 × 15</td><td class='num'>2,309.07</td></tr><tr><td>파일럿 구멍 4 × Ø2.5 × 12</td><td class='num'>−235.62</td></tr><tr class='total'><td>합계 (손계산)</td><td class='num'>56,548.385</td></tr><tr class='sub'><td>CAD 커널 (BRep)</td><td class='num'>56,548.385</td></tr><tr class='sub'><td>|차이|</td><td class='num'>5.5 × 10⁻¹⁰</td></tr></tbody></table></div>
 <div><h3>설계 메모</h3><p class="notes">바깥 R4 − 벽 3 = 안쪽 R1로 모서리까지 벽 두께 균일(사출 성형 수축·휨 방지). 보스는 벽에서 1.5 mm 띄워 두꺼운 살(싱크 마크)을 피함. M3 셀프태핑용 Ø2.5 파일럿.</p>
 <h3>모델에게 준 설명 (프롬프트)</h3><p class="prompt">Enclosure lid, open side down: outside 120 x 80 mm, 19 mm tall overall, R4 on the four vertical outer edges. Hollowed from the open side: a 114 x 74 mm pocket, 15 mm deep, R1 inner vertical corners (4 mm top, 3 mm walls). Four Ø7 screw bosses inside the pocket, from the top plate to the open edge, centres 5 mm from both adjacent inner walls, each with a Ø2.5 pilot hole 12 mm deep from the open end. Gasket rebate around the open edge: the pocket outline offset outwards by 1.5 mm (corner radius 2.5), 2 mm deep.</p></div></div>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>부록</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>23</span></div><h1>부록: 손계산 방법</h1>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i></div><div class="seclabel"><b>11</b>부록</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>23 / 24</span></div><h1>부록: 손계산 방법</h1>
 <p class="lead">레퍼런스가 맞는지는 CAD 커널과 독립적인 손계산으로 확인합니다. 모든 체적은 아래 식의 합이고 <code>parts.py</code>에
 항별로 적혀 있습니다. 10종 모두 CAD 커널(BRep)이 적분한 체적과 10⁻⁸ mm³ 미만으로, 즉 부동소수점 오차 수준에서 일치합니다.</p>
 <table><thead><tr><th style="width:32%">형상 요소</th><th>식</th></tr></thead><tbody>
@@ -570,27 +584,27 @@ Claude Code가 묻지 않고 <code>ant auth login</code> 로그인으로 전환�
 <figure style="width:130mm;margin:1mm auto 3mm"><svg class="fig" viewBox="0 0 560 232" role="img" aria-label="바깥 모서리 모따기로 깎인
 삼각형 단면의 도심은 회전축에서 r − c/3 떨어져 있어, 깎인 링의 체적은 2π (r − c/3) 곱하기 ½c²이다">
 <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-<line x1="0" y1="0" x2="0" y2="6" stroke="#d9480f" stroke-width="1.3"/></pattern>
+<line x1="0" y1="0" x2="0" y2="6" stroke="#b84300" stroke-width="1.3"/></pattern>
 <marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
 orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
-orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor" font-size="13">
 <line x1="20" y1="200" x2="540" y2="200" stroke="currentColor" stroke-width="1" stroke-dasharray="16 4 2 4"/>
-<text x="24" y="220" fill="#69737e">회전축</text>
-<path d="M60 200 V50 H370 L420 100 V200" fill="#f2f4f6" stroke="currentColor" stroke-width="1.6"/>
-<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#d9480f" stroke-width="1.4"/>
-<circle cx="403.3" cy="66.7" r="3.6" fill="#d9480f"/>
+<text x="24" y="220" fill="#595e65">회전축</text>
+<path d="M60 200 V50 H370 L420 100 V200" fill="#f0f0ec" stroke="currentColor" stroke-width="1.6"/>
+<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#b84300" stroke-width="1.4"/>
+<circle cx="403.3" cy="66.7" r="3.6" fill="#b84300"/>
 <text x="395" y="41" text-anchor="middle">c</text>
 <text x="428" y="80">c</text>
 <line x1="100" y1="198" x2="100" y2="52" stroke="currentColor" stroke-width="1" marker-start="url(#pa)" marker-end="url(#pa)"/>
 <text x="108" y="132">r</text>
-<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#d9480f" stroke-width=".8" stroke-dasharray="3 3"/>
-<line x1="485" y1="198" x2="485" y2="69" stroke="#d9480f" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
-<text x="492" y="138" fill="#d9480f" font-weight="600">r − c/3</text>
+<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#b84300" stroke-width=".8" stroke-dasharray="3 3"/>
+<line x1="485" y1="198" x2="485" y2="69" stroke="#b84300" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
+<text x="492" y="138" fill="#b84300" font-weight="600">r − c/3</text>
 <text x="150" y="98" font-weight="700">깎인 단면  A = ½ c²</text>
 <text x="150" y="122">도심이 한 바퀴 도는 길이 = 2π (r − c/3)</text>
-<text x="150" y="154" font-weight="700" fill="#d9480f">V = 2π (r − c/3) · ½ c²</text>
+<text x="150" y="154" font-weight="700" fill="#b84300">V = 2π (r − c/3) · ½ c²</text>
 </g></svg><figcaption>그림 6. Pappus 제2정리: 회전체의 체적 = 단면적 × 단면의 도심이 한 바퀴 도는 길이.
 바깥 모서리 모따기로 깎인 삼각형의 도심은 축에서 r − c/3에 있습니다.</figcaption></figure>
 <h2>예: 4공 플랜지</h2>
@@ -600,7 +614,7 @@ orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marke
 <p>항별로 맞춘 덕분에, 레퍼런스 스크립트에서 모따기 하나가 빠지거나 반지름이 틀리면 체적 비교에서 바로 드러납니다
 (<code>tests/test_parts.py</code>, 허용 오차 0.02 mm³).</p></div></div>
 </section>
-<section class="page "><div class="run-head"><span>CAD Agent 설명서 · 부품 카탈로그</span><span>부록</span></div><div class="run-foot"><span>rev 5b1fd85</span><span>24</span></div><h2 style="margin-top:0">참고 규격과 치수 근거</h2>
+<section class="page "><div class="secbar" aria-hidden="true"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i></div><div class="seclabel"><b>11</b>부록</div><div class="run-foot"><span>CAD Agent 설명서 · 부품 카탈로그 · rev 8ab3eb9</span><span>24 / 24</span></div><h2 style="margin-top:0">참고 규격과 치수 근거</h2>
 <table><thead><tr><th style="width:34%">항목</th><th>쓰인 곳과 값</th></tr></thead><tbody>
 <tr><td>ISO 273 관통 구멍 (중급, medium)</td><td>M3 → Ø3.4, M4 → Ø4.5, M6 → Ø6.6 (모터 마운트, L 브래킷, 베어링 블록, 파이프 클램프)</td></tr>
 <tr><td>KS B 1311 평행 키·키홈</td><td>4×4 키(축 Ø10~12): 보스 쪽 깊이 t₂ = 1.8 → 6 + 1.8 = 7.8 (풀리).

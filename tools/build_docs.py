@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/build_docs.py — the Korean manual + part catalog (A4 portrait), the design portfolio
-(A4 landscape) and a web version of the portfolio, built from the repository itself.
+(16:9 deck) and a web version of the portfolio, built from the repository itself.
 
 Every number in them comes from code in this repo, at build time:
 
@@ -280,9 +280,10 @@ def repair_case_html(d: Dict[str, Any], cls: str = "note") -> str:
     if not s or not s["repairs"]:
         return ""
     c = s["repairs"][0]
-    return (f'<div class="{cls}"><p><b>실제 실행에서 본 자기 수정: {esc(c["name_ko"])}.</b> 1회차 코드의 '
-            f'<code>{esc(c["line"])}</code>에서 <code>{esc(c["error_type"])}: {esc(c["error"])}</code>가 났습니다. '
-            f'오류 근거를 받은 모델의 {c["attempt"]}회차 설명: “{esc(c["fix"])}” — 그 뒤 사양과 일치했습니다.</p></div>')
+    return (f'<div class="{cls}"><p><b>실제 실행에서 본 자기 수정: {esc(c["name_ko"])}</b></p>'
+            f'<pre class="mini"><span class="c"># 1회차에서 실패한 줄</span>\n{esc(c["line"])}\n'
+            f'<span class="c"># → {esc(c["error_type"])}: {esc(c["error"])}</span></pre>'
+            f'<p>오류 근거를 받은 모델의 {c["attempt"]}회차 설명: “{esc(c["fix"])}” — 그 뒤 사양과 일치했습니다.</p></div>')
 
 
 def collect(do_tests: bool = False) -> Dict[str, Any]:
@@ -417,16 +418,17 @@ def live_cell(row: Optional[Dict[str, Any]]) -> str:
 def live_line(label: str, row: Optional[Dict[str, Any]]) -> str:
     if not row:
         return f"{esc(label)}: {chip(None, '실행 전')}"
-    bits = [f"{row.get('attempts', '-')}회 시도"]
-    if row.get("first_ok_attempt"):
-        bits.append(f"{row['first_ok_attempt']}회차 첫 성공")
+    first = row.get("first_ok_attempt")
+    bits = (["첫 시도 성공"] if first == 1 else
+            [f"{first}회차 성공"] if first else [f"{row.get('attempts', '-')}회 시도"])
     if row.get("wall_s") is not None:
         bits.append(f"{row['wall_s']:.0f} s")
     if row.get("output_tokens"):
         bits.append(f"출력 {row['output_tokens']:,} 토큰")
     if row.get("cost_usd") is not None:
         bits.append(f"${row['cost_usd']:.3f}")
-    return f"{esc(label)}: {live_cell(row)} " + esc(" · ".join(bits))
+    return (f"{live_cell(row)} {esc(label)}<br><span class='small'>" + esc(" · ".join(bits))
+            + "</span>")
 
 
 def tests_text(d: Dict[str, Any]) -> str:
@@ -442,83 +444,95 @@ def tests_text(d: Dict[str, Any]) -> str:
 # shared pieces
 # ======================================================================================
 CSS = r"""
-:root{--ink:#14181d;--ink2:#3a444f;--ink3:#69737e;--rule:#cbd2d8;--rule2:#e3e7eb;--tint:#f2f4f6;
---accent:#d9480f;--accent-t:#fff0e5;--ok:#1b7443;--ok-t:#e5f3ea;--near:#955800;--near-t:#fbf0dc;
+:root{--graphite:#1c1e21;--on-dark:#f2f2ef;--on-dark-m:#a3a8af;--orange:#eb5a10;--orange-ink:#b84300;
+--paper:#fafaf8;--paper2:#f0f0ec;--ink:#16181b;--ink2:#3a3e44;--ink3:#595e65;--rule:#c8cbcf;--rule2:#dcdedf;
+--tint:#f0f0ec;--accent:#b84300;--accent-t:#f0f0ec;--ok:#16181b;--ok-t:#f0f0ec;--near:#16181b;--near-t:#f0f0ec;
+--disp:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
 --bad:#b42318;--bad-t:#fbe8e6;--wait:#5d6975;--wait-t:#edf0f3;
 --sans:"Pretendard","Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
---mono:"JetBrains Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--mono:"JetBrains Mono","Pretendard",Consolas,monospace}
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:var(--sans);color:var(--ink);font-size:9.3pt;line-height:1.56;
 word-break:keep-all;overflow-wrap:break-word;background:#d9dde1}
-.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:#fff;overflow:hidden;
+.page{position:relative;width:210mm;height:297mm;margin:8mm auto;background:var(--paper);overflow:hidden;
 padding:17mm 14mm 14mm;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .landscape .page{width:297mm;height:210mm;padding:15mm 16mm 13mm}
 @media print{body{background:none}.page{margin:0;box-shadow:none;break-after:page}
 .page:last-child{break-after:auto}}
-.run-head{position:absolute;left:14mm;right:14mm;top:8.5mm;display:flex;justify-content:space-between;
-font-size:7.3pt;color:var(--ink3);border-bottom:.4pt solid var(--rule);padding-bottom:1.4mm}
-.run-foot{position:absolute;left:14mm;right:14mm;bottom:6.5mm;display:flex;justify-content:space-between;
-font-size:7.3pt;color:var(--ink3)}
-.landscape .run-head,.landscape .run-foot{left:16mm;right:16mm}
-h1{font-size:20pt;line-height:1.25;font-weight:800;letter-spacing:-.02em;margin:0 0 2.5mm}
-h2{font-size:11.5pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm;letter-spacing:-.01em}
+.secbar{position:absolute;left:0;right:0;top:0;display:flex;gap:.8mm;height:2.4mm}
+.secbar i{flex:1;background:var(--graphite)}.secbar i.on{background:var(--orange)}
+.seclabel{position:absolute;left:14mm;top:8.6mm;font-size:8pt;font-weight:700;color:var(--ink3)}
+.seclabel b{font:500 8pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-right:2.4mm}
+.run-foot{position:absolute;left:14mm;right:14mm;bottom:6mm;display:flex;justify-content:space-between;
+align-items:baseline;font-size:7.3pt;color:var(--ink3);border-top:.3mm solid var(--rule);padding-top:1.4mm}
+.run-foot span:last-child{font:500 7.6pt var(--mono);letter-spacing:.04em}
+.landscape .seclabel{left:16mm}
+.landscape .run-foot{left:16mm;right:16mm}
+h1{font-size:20pt;line-height:1.25;font-weight:700;letter-spacing:-.01em;margin:0 0 3mm}
+h2{font-size:11.6pt;line-height:1.35;font-weight:700;margin:5.5mm 0 2mm}
 h3{font-size:9.6pt;font-weight:700;margin:3.5mm 0 1.2mm}
 p{margin:0 0 2.2mm}
+p,li,figcaption,td,.t,.lead,.small{text-wrap:pretty}
+h1,h2,h3{text-wrap:balance}
 ul,ol{margin:0 0 2.5mm;padding-left:5mm}
 li{margin:0 0 1.2mm}
 .lead{font-size:10.6pt;color:var(--ink2);line-height:1.62;margin:0 0 5mm}
 .small{font-size:7.9pt;color:var(--ink3);line-height:1.5}
 b,strong{font-weight:700}
-code{font-family:var(--mono);font-size:.86em;background:var(--tint);padding:.1mm .9mm;border-radius:.8mm}
-pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--tint);padding:2.6mm 3.4mm;
-border-radius:1.4mm;margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+code{font-family:var(--mono);font-size:.86em;background:var(--paper2);padding:.1mm .9mm}
+pre{font-family:var(--mono);font-size:7.7pt;line-height:1.6;background:var(--paper2);color:var(--ink);padding:2.6mm 3.4mm;
+margin:0 0 3mm;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 pre .c{color:var(--ink3)}
+pre.mini{font-size:6.8pt;line-height:1.5;padding:1.8mm 2.4mm;margin:1.2mm 0 1.6mm}
 table{border-collapse:collapse;width:100%;font-size:8.2pt;line-height:1.45;margin:0 0 3mm}
-th{font-weight:600;color:var(--ink3);text-align:left;border-bottom:.6pt solid var(--ink);
+th{font-weight:700;color:var(--ink);text-align:left;background:var(--paper2);border-bottom:.3mm solid var(--rule);
 padding:1.2mm 1.8mm 1mm;font-size:7.6pt;white-space:nowrap}
 td{border-bottom:.4pt solid var(--rule2);padding:1.15mm 1.8mm;vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nw{white-space:nowrap}
-tr.total td{border-top:.6pt solid var(--ink);border-bottom:none;font-weight:700}
+tr.total td{background:var(--paper2);border-bottom:none;font-weight:700}
 tr.sub td{border-bottom:none;color:var(--ink3);padding-top:.4mm;padding-bottom:.4mm}
 td.k{color:var(--ink3);white-space:nowrap;width:1%}
-.chip{display:inline-block;font-size:7.3pt;font-weight:600;line-height:1.5;padding:0 1.7mm;
-border-radius:9px;white-space:nowrap;vertical-align:.2mm}
-.chip.match{color:var(--ok);background:var(--ok-t)}.chip.near{color:var(--near);background:var(--near-t)}
-.chip.differs{color:var(--bad);background:var(--bad-t)}.chip.wait{color:var(--wait);background:var(--wait-t)}
+.chip{display:inline-block;font-size:7.2pt;font-weight:700;line-height:1.5;padding:0 1.5mm;border-radius:2px;
+border:.3mm solid var(--ink);white-space:nowrap;vertical-align:.2mm}
+.chip.match{background:var(--ink)!important;color:var(--on-dark)!important}
+.chip.near{background:transparent;color:var(--ink)!important}
+.chip.differs{border-color:var(--orange-ink);color:var(--orange-ink)!important;background:transparent!important}
+.chip.wait{border-color:var(--rule);color:var(--ink3)!important;background:transparent!important}
 figure{margin:0 0 3.5mm}
 figcaption{font-size:7.6pt;color:var(--ink3);margin-top:1.4mm;line-height:1.45}
 .shot{display:block;width:100%;border:.4pt solid var(--rule)}
 .crop{overflow:hidden;border:.4pt solid var(--rule)}
 .crop img{display:block;width:100%}
-.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center}
-.rnd img{display:block;max-width:100%;max-height:100%}
-.note{background:var(--tint);padding:3mm 3.6mm;border-radius:1.4mm;margin:0 0 3mm}
+.rnd{overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
+.rnd img{display:block;max-width:100%;max-height:100%;mix-blend-mode:multiply}
+.note{border-top:.3mm solid var(--rule);border-bottom:.3mm solid var(--rule);padding:2.6mm 0;margin:0 0 3mm}
 .note p:last-child,.note ul:last-child{margin-bottom:0}
-.ph{background:#fff4c2;padding:0 .8mm;border-radius:.6mm}
+.ph{text-decoration:underline dashed .3mm;text-underline-offset:1mm;text-decoration-color:var(--orange-ink)}
 .missing{display:flex;align-items:center;justify-content:center;border:.5pt dashed var(--rule);
 color:var(--ink3);font-size:8pt;min-height:30mm}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
 .steps{list-style:none;padding:0;counter-reset:s}
 .steps>li{counter-increment:s;position:relative;padding-left:6.5mm;margin-bottom:2.2mm}
 .steps>li:before{content:counter(s);position:absolute;left:0;top:.15mm;width:4.4mm;height:4.4mm;
-border-radius:50%;background:var(--ink);color:#fff;font-size:6.8pt;font-weight:700;display:flex;
+border-radius:50%;background:var(--ink);color:var(--on-dark);font:500 6.6pt var(--mono);display:flex;
 align-items:center;justify-content:center}
 .toc{width:100%;font-size:10pt}
 .toc td{border-bottom:.4pt dotted var(--rule);padding:1.9mm 0}
 .toc td.num{width:12mm}
 svg.fig{width:100%;height:auto;display:block;color:var(--ink)}
 .tblock{position:absolute;right:8mm;bottom:8mm;border-collapse:collapse;font-size:7.8pt;margin:0}
+.tblock{background:var(--paper)}
 .tblock td{border:.35mm solid var(--ink);padding:1.3mm 2mm;vertical-align:top}
 .tblock .k{display:block;font-size:6.3pt;color:var(--ink3);margin-bottom:.4mm}
 .tblock .big{font-size:11pt;font-weight:700}
-.sheet{position:absolute;inset:0;width:100%;height:100%}
+.sheet{position:absolute;inset:0;width:100%;height:100%;color:#4a4e55}
 """
 
 SHEET_SVG = """<svg class="sheet" viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
-<rect x="8" y="8" width="{iw}" height="{ih}" fill="none" stroke="#14181d" stroke-width="0.35"/>
-<g stroke="#14181d" stroke-width="0.35">
+<rect x="8" y="8" width="{iw}" height="{ih}" fill="none" stroke="currentColor" stroke-width="0.35"/>
+<g stroke="currentColor" stroke-width="0.35">
 <line x1="{cx}" y1="0" x2="{cx}" y2="13"/><line x1="{cx}" y1="{hb}" x2="{cx}" y2="{h}"/>
 <line x1="0" y1="{cy}" x2="13" y2="{cy}"/><line x1="{wb}" y1="{cy}" x2="{w}" y2="{cy}"/></g></svg>"""
 
@@ -547,44 +561,44 @@ def flow_svg() -> str:
            'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '
            'fill="currentColor"/></marker><marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" '
            'markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 '
-           'L0,10 z" fill="#d9480f"/></marker></defs>',
+           'L0,10 z" fill="#b84300"/></marker></defs>',
            '<g font-family="Pretendard, sans-serif" fill="currentColor">']
     for (title, lines), x in zip(boxes, xs):
-        out.append(f'<rect x="{x}" y="{y0}" width="{bw}" height="{bh}" rx="3" fill="#fff" '
+        out.append(f'<rect x="{x}" y="{y0}" width="{bw}" height="{bh}" fill="#fff" '
                    'stroke="currentColor" stroke-width="1.4"/>')
         out.append(f'<text x="{x + bw / 2}" y="{y0 + 30}" font-size="15" font-weight="700" '
                    f'text-anchor="middle">{title}</text>')
         for j, line in enumerate(lines):
             out.append(f'<text x="{x + bw / 2}" y="{y0 + 52 + j * 17}" font-size="12" '
-                       f'text-anchor="middle" fill="#3a444f">{line}</text>')
+                       f'text-anchor="middle" fill="#3a3e44">{line}</text>')
     for i, label in enumerate(["요청", "코드", "형상", "통과"]):
         x1, x2, yy = xs[i] + bw, xs[i + 1], y0 + bh / 2
         out.append(f'<line x1="{x1 + 2}" y1="{yy}" x2="{x2 - 3}" y2="{yy}" stroke="currentColor" '
                    'stroke-width="1.4" marker-end="url(#ah)"/>')
         out.append(f'<text x="{(x1 + x2) / 2}" y="{yy - 7}" font-size="11.5" text-anchor="middle" '
-                   f'fill="#69737e">{label}</text>')
+                   f'fill="#595e65">{label}</text>')
     yb, xm, xr, xc = y0 + bh, xs[1] + bw / 2, xs[2] + bw / 2, xs[3] + bw / 2
     out.append(f'<path d="M{xr} {yb + 2} V{yb + 26} M{xc} {yb + 2} V{yb + 26} H{xm} V{yb + 4}" '
-               'fill="none" stroke="#d9480f" stroke-width="1.8" marker-end="url(#aha)"/>')
+               'fill="none" stroke="#b84300" stroke-width="1.8" marker-end="url(#aha)"/>')
     out.append(f'<text x="{(xm + xc) / 2}" y="{yb + 44}" font-size="12.5" text-anchor="middle" '
-               'fill="#d9480f" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 '
+               'fill="#b84300" font-weight="600">실패: 오류 유형 · 실패한 줄 · 수정 힌트를 돌려보냄 '
                '(기본 3회)</text>')
     out.append(f'<path d="M{xc} {y0 - 2} V{y0 - 24} H{xm} V{y0 - 4}" fill="none" '
                'stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#ah)"/>')
     out.append(f'<text x="{(xm + xc) / 2}" y="{y0 - 30}" font-size="12" text-anchor="middle" '
-               'fill="#3a444f">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>')
+               'fill="#3a3e44">성공 후 1회: 바운딩 박스를 의도한 치수와 비교</text>')
     yl = 212
     lane = [(xs[2], "레퍼런스 10종", ["손계산 = CAD 체적"]),
             (xs[3], "지문 비교", ["체적 · 면적 · 관성 · 외형", "구멍 · 배치 · 특징 치수"]),
             (xs[4], "판정", ["match · near · differs"])]
     for x, title, lines in lane:
-        out.append(f'<rect x="{x}" y="{yl}" width="{bw}" height="72" rx="3" fill="#f2f4f6" '
+        out.append(f'<rect x="{x}" y="{yl}" width="{bw}" height="72" fill="#f0f0ec" '
                    'stroke="currentColor" stroke-width="1"/>')
         out.append(f'<text x="{x + bw / 2}" y="{yl + 26}" font-size="14" font-weight="700" '
                    f'text-anchor="middle">{title}</text>')
         for j, line in enumerate(lines):
             out.append(f'<text x="{x + bw / 2}" y="{yl + 46 + j * 16}" font-size="11.5" '
-                       f'text-anchor="middle" fill="#3a444f">{line}</text>')
+                       f'text-anchor="middle" fill="#3a3e44">{line}</text>')
     yy = yl + 36
     for a, b in ((xs[2], xs[3]), (xs[3], xs[4])):
         out.append(f'<line x1="{a + bw + 2}" y1="{yy}" x2="{b - 3}" y2="{yy}" '
@@ -593,10 +607,10 @@ def flow_svg() -> str:
     out.append(f'<path d="M{xo} {yb + 2} V{yl - 22} H{xs[3] + bw / 2} V{yl - 3}" fill="none" '
                'stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)"/>')
     out.append(f'<text x="{xo - 8}" y="{yl - 28}" font-size="11.5" text-anchor="end" '
-               'fill="#69737e">모델이 만든 STEP</text>')
+               'fill="#595e65">모델이 만든 STEP</text>')
     out.append(f'<text x="{xs[0]}" y="{yl + 22}" font-size="13" font-weight="700">벤치마크 채점</text>')
-    out.append(f'<text x="{xs[0]}" y="{yl + 42}" font-size="11.5" fill="#3a444f">bench.py · verify.py</text>')
-    out.append(f'<text x="{xs[0]}" y="{yl + 60}" font-size="11.5" fill="#3a444f">10개 프롬프트, 위치·축 방향 무관</text>')
+    out.append(f'<text x="{xs[0]}" y="{yl + 42}" font-size="11.5" fill="#3a3e44">bench.py · verify.py</text>')
+    out.append(f'<text x="{xs[0]}" y="{yl + 60}" font-size="11.5" fill="#3a3e44">10개 프롬프트, 위치·축 방향 무관</text>')
     out.append("</g></svg>")
     return "\n".join(out)
 
@@ -606,27 +620,27 @@ def pappus_svg() -> str:
     return """<svg class="fig" viewBox="0 0 560 232" role="img" aria-label="바깥 모서리 모따기로 깎인
 삼각형 단면의 도심은 회전축에서 r − c/3 떨어져 있어, 깎인 링의 체적은 2π (r − c/3) 곱하기 ½c²이다">
 <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-<line x1="0" y1="0" x2="0" y2="6" stroke="#d9480f" stroke-width="1.3"/></pattern>
+<line x1="0" y1="0" x2="0" y2="6" stroke="#b84300" stroke-width="1.3"/></pattern>
 <marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
 orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
-orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs>
+orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b84300"/></marker></defs>
 <g font-family="Pretendard, sans-serif" fill="currentColor" font-size="13">
 <line x1="20" y1="200" x2="540" y2="200" stroke="currentColor" stroke-width="1" stroke-dasharray="16 4 2 4"/>
-<text x="24" y="220" fill="#69737e">회전축</text>
-<path d="M60 200 V50 H370 L420 100 V200" fill="#f2f4f6" stroke="currentColor" stroke-width="1.6"/>
-<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#d9480f" stroke-width="1.4"/>
-<circle cx="403.3" cy="66.7" r="3.6" fill="#d9480f"/>
+<text x="24" y="220" fill="#595e65">회전축</text>
+<path d="M60 200 V50 H370 L420 100 V200" fill="#f0f0ec" stroke="currentColor" stroke-width="1.6"/>
+<path d="M370 50 H420 V100 Z" fill="url(#hatch)" stroke="#b84300" stroke-width="1.4"/>
+<circle cx="403.3" cy="66.7" r="3.6" fill="#b84300"/>
 <text x="395" y="41" text-anchor="middle">c</text>
 <text x="428" y="80">c</text>
 <line x1="100" y1="198" x2="100" y2="52" stroke="currentColor" stroke-width="1" marker-start="url(#pa)" marker-end="url(#pa)"/>
 <text x="108" y="132">r</text>
-<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#d9480f" stroke-width=".8" stroke-dasharray="3 3"/>
-<line x1="485" y1="198" x2="485" y2="69" stroke="#d9480f" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
-<text x="492" y="138" fill="#d9480f" font-weight="600">r − c/3</text>
+<line x1="407" y1="66.7" x2="492" y2="66.7" stroke="#b84300" stroke-width=".8" stroke-dasharray="3 3"/>
+<line x1="485" y1="198" x2="485" y2="69" stroke="#b84300" stroke-width="1.2" marker-start="url(#pb)" marker-end="url(#pb)"/>
+<text x="492" y="138" fill="#b84300" font-weight="600">r − c/3</text>
 <text x="150" y="98" font-weight="700">깎인 단면  A = ½ c²</text>
 <text x="150" y="122">도심이 한 바퀴 도는 길이 = 2π (r − c/3)</text>
-<text x="150" y="154" font-weight="700" fill="#d9480f">V = 2π (r − c/3) · ½ c²</text>
+<text x="150" y="154" font-weight="700" fill="#b84300">V = 2π (r − c/3) · ½ c²</text>
 </g></svg>"""
 
 
@@ -651,7 +665,7 @@ def criteria_table() -> str:
 def grader_table(d: Dict[str, Any]) -> str:
     rows = "".join(
         f"<tr><td class='nw'>{esc(BY_KEY[c['key']].name_ko)}</td><td>{esc(c['what'])}</td>"
-        f"<td>{chip(c['verdict'])}</td><td class='small'>{esc(reason_ko(c))}</td></tr>"
+        f"<td>{chip(c['verdict'])}</td><td style='color:var(--ink3)'>{esc(reason_ko(c))}</td></tr>"
         for c in d["cases"])
     return ("<table><thead><tr><th>부품</th><th>모델이 낼 법한 결과</th><th>판정</th>"
             "<th>판정 근거</th></tr></thead><tbody>" + rows + "</tbody></table>")
@@ -718,17 +732,24 @@ class Doc:
 
     def render(self, head_extra: str = "") -> str:
         out = []
+        sections = list(dict.fromkeys(sec for sec, _b, bare, _c in self.pages if not bare and sec))
+        total = len(self.pages)
         for i, (section, body, bare, cls) in enumerate(self.pages, 1):
+            n = sections.index(section) + 1 if section in sections else 0
+            bar = "".join(f'<i class="{"on" if k == n else ""}"></i>' for k in range(1, len(sections) + 1))
             chrome = "" if bare else (
-                f'<div class="run-head"><span>{esc(self.title)}</span><span>{esc(section)}</span></div>'
-                f'<div class="run-foot"><span>rev {esc(self.rev)}</span><span>{i}</span></div>')
+                f'<div class="secbar" aria-hidden="true">{bar}</div>'
+                f'<div class="seclabel"><b>{n:02d}</b>{esc(section)}</div>'
+                f'<div class="run-foot"><span>{esc(self.title)} · rev {esc(self.rev)}</span>'
+                f'<span>{i:02d} / {total:02d}</span></div>')
             out.append(f'<section class="page {cls}{" bare" if bare else ""}">{chrome}{body}</section>')
         body_html = "\n".join(out).replace("{{PAGES}}", str(len(self.pages)))
         for m in set(re.findall(r"\{\{P:([^}]+)\}\}", body_html)):
             body_html = body_html.replace("{{P:%s}}" % m, str(self.first_page(m)))
         size = "A4 landscape" if self.landscape else "A4"
         return (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{esc(self.title)}'
-                f'</title><style>@page{{size:{size};margin:0}}{CSS}{head_extra}</style></head>'
+                f'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap">'
+                f'<style>@page{{size:{size};margin:0}}{CSS}{head_extra}</style></head>'
                 f'<body class="{"landscape" if self.landscape else ""}">{body_html}</body></html>')
 
 
@@ -736,20 +757,23 @@ class Doc:
 # manual + catalog (A4 portrait)
 # ======================================================================================
 CATALOG_CSS = r"""
-.cover{padding:0}
-.cover .in{position:absolute;left:20mm;right:20mm;top:22mm}
-.cover h1{font-size:40pt;line-height:1.02;letter-spacing:-.035em;margin:0}
-.cover .sub{font-size:19pt;font-weight:500;letter-spacing:-.02em;margin:2.5mm 0 7mm;color:var(--ink2)}
-.cover .lead{max-width:150mm}
-.cover .hero{position:absolute;left:9mm;right:9mm;top:92mm;height:138mm}
-.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(1.18)}
-.cover .facts{position:absolute;left:20mm;bottom:21mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm}
+.cover{padding:0;background:var(--graphite);color:var(--on-dark)}
+.cover .sheet{color:#4a4e55}
+.cover .in{position:absolute;left:20mm;right:20mm;top:26mm}
+.cover .in:before{content:"";display:block;width:20mm;height:2.4mm;background:var(--orange);margin-bottom:7mm}
+.cover h1{font-size:46pt;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0}
+.cover .sub{font-size:17pt;font-weight:500;margin:2.5mm 0 8mm;color:var(--on-dark-m)}
+.cover .lead{max-width:150mm;color:var(--on-dark)}
+.cover .hero{position:absolute;left:8mm;right:8mm;top:112mm;height:122mm;background:var(--paper2)}
+.cover .hero img{width:100%;height:100%;object-fit:contain;transform:scale(.96);mix-blend-mode:multiply}
+.cover .facts{position:absolute;left:20mm;bottom:18mm;width:92mm;font-size:8.4pt;margin:0;padding-left:4mm;color:var(--on-dark-m)}
 .cover .facts li{margin-bottom:1.3mm}
-.cover .tblock{width:84mm}
+.cover .tblock{width:84mm;background:var(--graphite);color:var(--on-dark)}
+.cover .tblock td{border-color:#4a4e55}.cover .tblock .k{color:var(--on-dark-m)}
 .part .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:3mm}
-.part .top h1{margin:0;font-size:18pt}
-.part .top .no{font-size:8.5pt;color:var(--accent);font-weight:700;margin-bottom:.5mm}
-.part .top .en{color:var(--ink3);margin-left:2.4mm;font-weight:500}
+.part .top h1{margin:0;font-size:19pt}
+.part .top .no{font:500 8.5pt var(--mono);letter-spacing:.04em;color:var(--orange-ink);margin-bottom:.5mm}
+.part .top .en{font:500 8.4pt var(--sans);letter-spacing:0;color:var(--ink3);margin-left:2.4mm}
 .part .chips{display:flex;gap:1.4mm;flex-wrap:nowrap;flex-shrink:0}
 .part .rowa{display:grid;grid-template-columns:76mm 1fr;gap:6mm;height:54mm;margin-bottom:2mm}
 .part .rowa .rnd{height:54mm}
@@ -759,8 +783,7 @@ CATALOG_CSS = r"""
 .part .rowc{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:2.5mm}
 .part .terms{font-size:7.7pt;margin:0}
 .part .terms td{padding:.8mm 1.4mm}
-.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--tint);
-padding:2mm 2.6mm;border-radius:1.2mm;margin:0}
+.part .prompt{font-size:7.4pt;line-height:1.5;color:var(--ink2);background:var(--paper2);padding:2mm 2.6mm;margin:0}
 .part .notes{font-size:8pt;line-height:1.55;margin:0 0 2mm}
 .part h3{margin:0 0 1mm;font-size:8.4pt}
 .ovw td{vertical-align:middle}
@@ -1049,7 +1072,7 @@ def catalog_pages(doc: Doc, d: Dict[str, Any]) -> None:
             f"<tr><td class='k'>라이브</td><td>{chip(None, '실행 전')} <span class='small'>API 키 설정 후</span><br>"
             f"<code class='nw'>python bench.py --provider anthropic --only {p.key}</code></td></tr>")
         top_live = live_cell(x["live"][-1][1]) if x["live"] else chip(None, "라이브 실행 전")
-        doc.add(f"""<div class="top"><div><div class="no">No. {x['n']}<span class="en">{esc(p.name)} · {p.key}</span></div><h1>{p.name_ko}</h1></div>
+        doc.add(f"""<div class="top"><div><div class="no">No. {x['n']:02d}<span class="en">{esc(p.name)}</span></div><h1>{p.name_ko}</h1></div>
 <div class="chips">{chip('match', '손계산 = CAD')}{chip(ref_v, '레퍼런스 ' + (ref_v or '-'))}{top_live}</div></div>
 <div class="rowa">{render(p.key, p.name_ko + " 렌더링", 1.12)}
 <table><tbody>
@@ -1130,60 +1153,8 @@ def build_catalog(d: Dict[str, Any]) -> str:
 
 
 # ======================================================================================
-# portfolio (A4 landscape)
+# portfolio (16:9 deck, tools/portfolio_deck.py)
 # ======================================================================================
-PORTFOLIO_CSS = r"""
-body{font-size:10pt}
-.landscape h1{font-size:23pt;margin-bottom:3mm}
-.landscape .lead{font-size:11.2pt}
-.pcover{padding:0}
-.pcover .l{position:absolute;left:22mm;top:24mm;width:108mm;z-index:2}
-.pcover .kicker{font-size:10pt;color:var(--accent);font-weight:700;margin-bottom:5mm}
-.pcover h1{font-size:31pt;line-height:1.16;letter-spacing:-.035em;margin:0 0 6mm}
-.pcover .lead{font-size:11.2pt}
-.pcover .r{position:absolute;left:141mm;right:12mm;top:18mm;height:126mm}
-.pcover .r img{width:100%;height:100%;object-fit:contain;transform:scale(1.12)}
-.pcover .cap{position:absolute;right:22mm;top:146mm;font-size:8pt;color:var(--ink3);text-align:right}
-.pcover .who{position:absolute;left:22mm;bottom:20mm;font-size:10pt;line-height:1.7}
-.pcover .who b{font-size:14pt}
-.pcover .tblock{width:104mm}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 7mm;margin-top:1mm}
-.nums .n{font-size:24pt;font-weight:800;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
-.nums .t{font-size:8.4pt;color:var(--ink2);margin-top:1mm;line-height:1.45}
-.pgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:12mm}
-.strip{display:grid;grid-template-columns:1.25fr 5mm 1.1fr 5mm .9fr 5mm 1.1fr;align-items:center;gap:2mm;
-margin-top:5mm;border-top:.4pt solid var(--rule);padding-top:4mm}
-.strip .ar{text-align:center;color:var(--ink3);font-size:13pt}
-.strip h3{margin:0 0 1.2mm;font-size:8.4pt}
-.strip .prompt{font-size:7pt;line-height:1.45;background:var(--tint);padding:2mm 2.4mm;border-radius:1.2mm;margin:0;color:var(--ink2)}
-.strip pre{font-size:6.6pt;margin:0;padding:2mm 2.4mm;line-height:1.45}
-.strip .rnd{height:40mm}
-.strip .dwgs{display:block;width:100%;border:.4pt solid var(--rule)}
-.gal{display:grid;grid-template-columns:repeat(5,1fr);gap:5mm 6mm}
-.gal figure{margin:0}
-.gal .rnd{height:48mm}
-.gal figcaption{margin-top:.8mm;font-size:7.8pt;line-height:1.45}
-.gal figcaption b{color:var(--ink);font-size:8.6pt}
-.dwgpage{display:grid;grid-template-columns:1fr 62mm;gap:8mm;align-items:start}
-.dwgpage .main{display:block;width:100%;border:.4pt solid var(--rule)}
-.dwgpage .thumb{display:block;width:100%;border:.4pt solid var(--rule);margin-bottom:1mm}
-.dwgpage ul{font-size:8.4pt;padding-left:4mm}
-.notes6{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm 9mm}
-.notes6 .rnd{height:36mm;margin-bottom:2mm}
-.notes6 h3{margin:0 0 1mm;font-size:10pt}
-.notes6 p{font-size:8.6pt;line-height:1.55;margin:0}
-.arch{display:grid;grid-template-columns:.82fr 1.75fr;gap:9mm;margin-top:1mm}
-.arch .dec h3{margin:0 0 .8mm}
-.arch .dec p{font-size:8.2pt;line-height:1.5;margin:0 0 2.6mm;color:var(--ink2)}
-.arch .fail{display:grid;grid-template-columns:.62fr 1fr;gap:3mm}
-.arch pre{font-size:6.5pt;line-height:1.45;margin:0;padding:2mm 2.6mm}
-.arch .fail .k{font-size:7.2pt;color:var(--ink3);margin-bottom:.8mm}
-.fp li{margin-bottom:.9mm}
-.cols3{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:9mm}
-.stack{display:flex;flex-wrap:wrap;gap:1.6mm;margin-bottom:2mm}
-.stack span{font-size:8.2pt;border:.4pt solid var(--rule);border-radius:1.2mm;padding:.4mm 1.8mm}
-"""
-
 DESIGN_NOTES = [
     ("motor_mount", "관통 구멍은 규격에서", "M3·M4 체결 구멍을 ISO 273 중급(Ø3.4·Ø4.5)으로 잡았습니다. 탭 드릴 지름(M3 → Ø2.5)과 "
      "혼동하면 판정기가 ‘구멍 지름·개수가 다름’으로 잡습니다."),
@@ -1203,161 +1174,18 @@ DESIGN_NOTES = [
 def flange_code_excerpt() -> str:
     lines = BY_KEY["flange"].script.read_text(encoding="utf-8").splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith("plate_od"))
-    return "\n".join(lines[start:start + 9] + ["", "plate = cq.Workplane(\"XY\").circle(plate_od / 2)",
-                                                "    .extrude(plate_thk)", "..."])
+    return "\n".join(lines[start:start + 5] + ["...", "", "plate = (cq.Workplane(\"XY\")",
+                                                "    .circle(plate_od / 2)", "    .extrude(plate_thk))", "..."])
 
 
 def build_portfolio(d: Dict[str, Any]) -> str:
-    prof, rs = d["profile"], d["ref_summary"]
-    doc = Doc("CAD Agent · 설계 자동화 포트폴리오", d["rev"], landscape=True)
-    bound = pow10_above(d["max_dv"])
+    """The design portfolio: a 16:9 deck on the 기계공학 프로젝트 design system."""
+    import portfolio_deck
 
     def ph(v: str) -> str:
         return re.sub(r"\[[^\]]+\]", lambda m: f'<span class="ph">{m.group(0)}</span>', esc(v))
 
-    flange = BY_KEY["flange"]
-    doc.add(f"""{sheet(297, 210)}
-<div class="l"><div class="kicker">기계설계 × 설계 자동화 프로젝트</div>
-<h1>문장으로 설계하고,<br>계산으로 확인하는<br>CAD 에이전트</h1>
-<p class="lead">자연어나 손스케치를 CadQuery 코드로 바꿔 STEP·STL을 만들고, 만든 형상을 직접 실행해 검사하며,
-손계산으로 검증한 기준 부품 10종과 비교해 채점합니다.</p></div>
-<div class="r">{img("media/parts/flange.png", "4공 플랜지")}</div>
-<div class="cap">{flange.name_ko} · {esc(short_material(flange))} · {flange.mass_g:,.0f} g · 렌더링: 저장소 코드</div>
-<div class="who"><b>{ph(prof['name'])}</b><br>{ph(prof['role'])}<br>{ph(prof['school'])}<br>
-{ph(prof['email'])} · {ph(prof['phone'])}<br>{esc(d['repo'].replace('https://', ''))}</div>
-<table class="tblock"><tr><td colspan="3"><span class="k">문서</span><span class="big">설계 자동화 포트폴리오 — CAD Agent</span></td></tr>
-<tr><td><span class="k">작성일</span>{d['date']}</td><td><span class="k">버전</span>rev {d['rev']}</td><td><span class="k">쪽수</span>{{{{PAGES}}}}</td></tr></table>
-""", bare=True, cls="pcover")
-
-    t = d["tests"]
-    n_tests = f"{t['passed']}" if t and not t["failed"] else "-"
-    counts = {v: sum(c["expected"] == v for c in d["cases"]) for v in ("match", "near", "differs")}
-    status = live_status(d)
-    lv = d["live"]
-    last_tile = (f'<div><div class="n">{lv["match"]}/{lv["n"]}</div><div class="t">실제 Claude(Opus 5.5)가 만든 부품의 사양 일치 '
-                 f'(첫 시도 {lv["first_try"]}/{lv["n"]}, 총 ${lv["cost"]:.2f})</div></div>' if lv else
-                 '<div><div class="n">2</div><div class="t">AI 공급자 (Claude · Grok), 같은 루프</div></div>')
-    doc.add(f"""<h1>한눈에 보기</h1>
-<div class="pgrid"><div>
-<h2 style="margin-top:0">문제</h2><p>브래킷, 플랜지, 마운트처럼 반복되는 부품도 CAD에서는 매번 같은 치수를 다시 입력해야 합니다.
-LLM에게 CAD 코드를 쓰게 하면 빠르지만, 그럴듯한 코드도 구멍 위치나 모따기 같은 세부가 틀리기 쉽고, 그걸 사람이 일일이 확인해야 합니다.</p>
-<h2>접근</h2><p>모델이 결과를 주장하는 대신 <b>코드를 실제로 실행해 형상을 검사</b>하고, 실패하면 오류 근거를 돌려줘 스스로 고치게 했습니다.
-‘빌드된다’와 ‘맞는 부품이다’를 구분하려고 <b>손계산으로 검증한 기준 부품</b>과 위치·축 방향에 무관한 지문으로 비교하는 판정기를 만들었습니다.</p>
-<div class="note"><p><b>{'실측 결과' if lv else '정직한 현황'}.</b> {status}</p></div>
-</div><div>
-<div class="nums">
-<div><div class="n">10</div><div class="t">기준 부품: 프롬프트, 레퍼런스 코드, 손계산이 서로 맞음</div></div>
-<div><div class="n">&lt;&#8202;{bound}</div><div class="t">손계산과 CAD 커널 체적의 최대 차이 (mm³)</div></div>
-<div><div class="n">{rs['match']}/{rs['n']}</div><div class="t">레퍼런스 자기 판정 일치 (도구 점검)</div></div>
-<div><div class="n">{d['cases_ok']}/{len(d['cases'])}</div><div class="t">일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})</div></div>
-<div><div class="n">{n_tests}</div><div class="t">자동 테스트 통과{(' (' + t['date'] + ')') if t else ''}</div></div>
-{last_tile}</div>
-<h2>내 역할</h2><p>{ph(prof['my_part'])}</p>
-</div></div>
-<div class="strip">
-<div><h3>입력: 부품 설명</h3><p class="prompt">{esc(flange.prompt)}</p></div><div class="ar">→</div>
-<div><h3>CadQuery 스크립트 (발췌)</h3><pre>{esc(flange_code_excerpt())}</pre></div><div class="ar">→</div>
-<div><h3>형상 (STEP)</h3>{render("flange", "플랜지", 1.15)}</div><div class="ar">→</div>
-<div><h3>도면 (자동 생성)</h3>{drawing("flange", "플랜지 도면", "dwgs", prefer="png")}</div></div>
-<p class="small" style="margin-top:2mm">예: 4공 플랜지. 스크립트는 벤치마크 채점용으로 손으로 쓴 레퍼런스입니다. 모델이 쓴 스크립트도 같은 경로로 실행·검사·채점됩니다.</p>
-""", section="한눈에 보기")
-
-    fd = d["fail_demo"]
-    doc.add(f"""<h1>구조와 설계 결정</h1>
-<figure style="width:90%;margin:0 auto 2.5mm">{flow_svg()}<figcaption>에이전트 루프(위)와 벤치마크 채점(아래). 주황색 경로가 핵심: 실패는 근거와 함께 모델에게 돌아갑니다.</figcaption></figure>
-<div class="arch"><div class="dec">
-<h3>코드로 만드는 CAD</h3><p>메쉬가 아니라 CadQuery 스크립트를 생성합니다. 치수가 변수로 남아 수정·재사용이 쉽고, STEP(B-rep)으로 상용 CAD에서 이어 작업합니다.</p>
-<h3>실행해서 확인</h3><p>스크립트는 별도 프로세스에서 실행됩니다. 커널 예외, 솔리드 2개, 무효 BRep은 모두 실패로 처리해 모델에게 돌려줍니다.</p>
-<h3>오류별 힌트</h3><p>오류 유형마다 원인과 고치는 방법을 정리해 실패한 줄과 함께 보냅니다. 같은 실수를 반복하지 않게 합니다.</p>
-<h3>공급자 독립</h3><p>Grok(OpenAI 호환)과 Claude(Messages API)를 같은 루프로 씁니다. 형식 차이는 어댑터 하나가 맡고, 가짜 API 서버로 테스트합니다.</p></div>
-<div><h3 style="margin-top:0">실패하면 모델이 돌려받는 것 (실제 출력)</h3>
-<div class="fail"><div><div class="k">모델이 쓴 코드 (예)</div><pre>{esc(fd['code'].strip())}</pre></div>
-<div><div class="k">실행기가 돌려보내는 결과</div><pre>{esc(failure_json(fd['payload']))}</pre></div></div>
-<p class="small" style="margin-top:1.6mm">모서리 반지름 16이 판 폭 30의 절반보다 커서 커널이 필렛을 만들지 못한 경우입니다. 실행기는 오류 유형, 실패한 줄, 오류별 힌트,
-traceback 끝부분(여기서는 마지막 줄만 표시)을 돌려보내고, 모델은 그 줄을 고쳐 다시 실행합니다. 이 문서를 만들 때 실제 실행기로 돌린 결과입니다.</p></div></div>
-""", section="구조")
-
-    fl = next(x for x in d["parts"] if x["p"].key == "flange")
-    doc.add(f"""<h1>검증 ① 손계산 = CAD</h1>
-<p class="lead">기준 부품이 틀리면 채점도 틀립니다. 그래서 레퍼런스마다 CAD 커널과 독립적인 손계산을 붙였습니다.
-모따기·필렛 링은 Pappus 정리로, 키홈과 귀(ear)는 원의 띠 적분으로 계산합니다. 10종 모두 부동소수점 오차 수준에서 일치합니다.</p>
-<div class="pgrid"><div>{verification_table(d)}
-<figure style="margin-top:4mm">{pappus_svg()}<figcaption>Pappus 제2정리: 회전체의 체적 = 단면적 × 도심이 한 바퀴 도는 길이. 모따기 링 하나가 식 한 줄입니다.</figcaption></figure></div>
-<div><h3 style="margin-top:0">예: 4공 플랜지의 항별 계산</h3>{terms_table(fl)}
-<p class="small">허브 뿌리의 모따기는 오목한 구석을 채우므로 체적이 늘어납니다(+). 항 하나가 빠지거나 부호가 틀리면 테스트(허용 0.02 mm³)가 실패합니다.</p></div></div>
-""", section="검증")
-
-    doc.add(f"""<h1>검증 ② 빌드되는 것 ≠ 맞는 것</h1>
-<p class="lead">판정기는 체적·표면적·주관성모멘트·외형, 구멍의 지름과 배치, 필렛·원통 반지름, 면 구성을 비교합니다. 모두 위치와 축 방향에
-무관해서, 모델이 부품을 다른 축으로 세워 만들어도 같은 부품이면 일치로 봅니다. 아래는 레퍼런스를 일부러 바꿔 채점한 실제 결과입니다.</p>
-{grader_table(d)}
-<p class="small">‘근접’은 사람이 확인할 대상입니다. 예를 들어 베어링 시트 깊이 1 mm 오류는 외형과 구멍 배치가 같아 근접으로 남습니다 — 판정기의 한계를 그대로 표시합니다.</p>
-<div class="pgrid" style="margin-top:4mm"><div><h2 style="margin-top:0">판정 기준</h2>{criteria_table()}</div>
-<div><h2 style="margin-top:0">지문(fingerprint)에 들어가는 것</h2><ul class="fp">
-<li>체적과 표면적: BRep 정밀값</li>
-<li>바운딩 박스 외형: 크기순으로 정렬해 비교 (다른 축으로 세워도 같음)</li>
-<li>도심에 대한 주관성모멘트: 정렬해 비교</li>
-<li>구멍: 270° 이상 감싼 안쪽 원통을 축별로 묶어 {{지름: 개수}}, 배치는 각 구멍 축과 도심의 거리</li>
-<li>특징 치수: 모든 원통 반지름, 필렛(토러스) 반지름, 원뿔 각</li>
-<li>면 구성: 같은 곡면 위의 면을 합친 뒤 종류별 개수, 그리고 솔리드 개수</li></ul></div></div>
-""", section="검증")
-
-    gal = "".join(
-        f"<figure>{render(x['p'].key, x['p'].name_ko, 1.22)}<figcaption><b>{x['p'].name_ko}</b><br>"
-        f"{esc(short_material(x['p']))} · {x['p'].mass_g:,.0f} g<br>{esc(x['p'].process)}</figcaption></figure>"
-        for x in d["parts"])
-    doc.add(f"""<h1>기준 부품 10종</h1>
-<p class="lead" style="margin-bottom:5mm">판금, 선반, 밀링, 사출 성형, 주조 부품을 고루 넣어 홈, 키홈, 카운터보어, 접시 구멍, 얇은 셸, 보스 같은 특징을 다룹니다.
-각 부품의 회전 영상은 <code>docs/media/parts/*.mp4</code>에 있습니다.</p>
-<div class="gal">{gal}</div>""", section="부품")
-
-    doc.add(f"""<h1>도면</h1>
-<div class="dwgpage"><div>{drawing('bearing_block', '608 베어링 블록 도면', 'main')}</div>
-<div><p class="lead" style="font-size:10pt;margin-bottom:3mm">같은 BRep에서 은선 제거 투영으로 만든 3각법 도면입니다.</p>
-<ul><li>정면·평면·우측면도 + 등각도, 숨은선은 파선</li>
-<li>구멍을 찾아 구멍표로: 관통, 깊이 ↧, 카운터보어 ⌴, 접시 ⌵, PCD</li>
-<li>예: 베어링 시트 <b>Ø16 THRU ⌴Ø22 ↧7</b> — 깊이는 입구 모따기를 포함해 표면부터</li>
-<li>재질·척도·일반 공차(KS B ISO 2768-m)·주기·표제란</li>
-<li>한계: 구멍 위치 치수, 모따기·나사 지시, 기하 공차는 없음</li></ul>
-{drawing('motor_mount', 'NEMA 17 모터 마운트 도면', 'thumb', prefer='png')}
-{drawing('hinge_leaf', '힌지 리프 도면', 'thumb', prefer='png')}
-<p class="small">모터 마운트(사각 배치 구멍과 PCD 구분), 힌지 리프(접시 구멍)</p></div></div>
-""", section="도면")
-
-    notes = "".join(
-        f"<div>{render(k, BY_KEY[k].name_ko, 1.2)}<h3>{esc(t)}</h3><p>{esc(s)}</p></div>"
-        for k, t, s in DESIGN_NOTES)
-    doc.add(f"""<h1>설계 판단 메모</h1>
-<p class="lead">치수는 임의로 정하지 않았습니다. 체결, 끼워맞춤, 가공, 성형을 고려한 근거를 부품마다 남겼습니다.</p>
-<div class="notes6">{notes}</div>""", section="설계 판단")
-
-    doc.add(f"""<h1>결과, 한계, 배운 것</h1>
-<div class="cols3"><div><h2 style="margin-top:0">벤치마크</h2>{run_summary_compact(d)}{repair_case_html(d, "note small")}
-<h2>테스트와 재현성</h2><p>{tests_text(d)}. GitHub Actions가 push마다 같은 테스트를 돌립니다. 이 포트폴리오의 그림·표·수치는
-<code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
-<h2>자료</h2><ul class="small"><li>저장소: {esc(d['repo'])}</li>
-<li>설명서·부품 카탈로그: <code>docs/manual_catalog.pdf</code></li>
-<li>회전 영상·웹 버전: <code>docs/media/parts/*.mp4</code>, <code>docs/index.html</code></li></ul></div>
-<div><h2 style="margin-top:0">한계</h2><ul>
-<li>공차·표면 거칠기·기하 공차(GD&amp;T)는 모델에 없습니다. 도면에는 일반 공차만 있습니다.</li>
-<li>판정기의 ‘근접’은 깊이·모따기 같은 세부 오류를 사람에게 넘깁니다.</li>
-<li>강도·강성 해석(FEA)은 하지 않았습니다. 질량은 체적 × 밀도입니다.</li>
-<li>스케치 입력은 기능만 있고, 정량 평가는 아직 없습니다.</li>
-<li>모델이 쓴 코드는 정적 검사와 프로세스 제한 안에서 돌지만 컨테이너 격리는 아닙니다.</li></ul>
-<h2>다음 단계</h2><ul><li>{'모델·effort별 비교(Sonnet·Haiku, low·medium)와 반복 실행으로 편차 측정' if lv else '실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석'}</li>
-<li>도면에 끼워맞춤 공차(예: Ø22 H7)와 기하 공차 표기</li>
-<li>L 브래킷·모터 마운트의 하중 조건 FEA로 두께 결정 근거 보강</li></ul></div>
-<div><h2 style="margin-top:0">기술 스택</h2>
-<div class="stack"><span>Python 3.13</span><span>CadQuery 2.8 / OpenCASCADE 7.9</span><span>trimesh</span>
-<span>Claude API (도구 사용, 프롬프트 캐시)</span><span>Grok API (OpenAI 호환)</span><span>Streamlit · Plotly</span>
-<span>three.js</span><span>Playwright</span><span>pytest · GitHub Actions</span></div>
-<h2>배운 것</h2><ul>
-<li>형상 검증은 ‘체적이 같다’로 끝나지 않습니다. 구멍 배치·특징 치수를 함께 봐야 같은 체적의 다른 부품을 가려냅니다.</li>
-<li>손계산은 CAD의 검증 수단입니다. Pappus 정리 하나로 모따기·필렛 링 체적을 닫힌 식으로 확인했습니다.</li>
-<li>규격(관통 구멍, 키홈, 베어링)을 프롬프트와 판정 기준에 넣으면 사람과 모델이 같은 기준으로 일합니다.</li></ul>
-<h2>작업 방식과 AI 활용</h2><p>{ph(prof['ai_note'])}</p></div></div>
-""", section="결과")
-    return doc.render(PORTFOLIO_CSS)
+    return portfolio_deck.build(d, img, ph, short_material, BY_KEY, pow10_above, DESIGN_NOTES)
 
 
 # ======================================================================================
