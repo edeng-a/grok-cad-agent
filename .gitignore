@@ -18,7 +18,10 @@ env/
 # --- run artifacts (the examples/out files ARE tracked, these are not) ----------------
 outputs/*
 !outputs/.gitkeep
-bench/*/
+bench/*/parts/
+media/build/
+tools/render3d/node_modules/
+bench/.reference/
 *.log
 
 # --- os / editor ---------------------------------------------------------------------

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>part viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./node_modules/three/build/three.module.js",
+                 "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<script type="module">
+// Product render of one part: physically based material, room environment light, soft
+// ground shadow and the real BRep edges on top (from tools/export_mesh.py).
+// URL parameters: model (JSON url), finish, az, el (deg), flip (deg about X), w, h, pr,
+// bg (hex or "none"), edges (0/1), orbit (0/1).
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
+const W = num("w", 1600), H = num("h", 1200), PR = num("pr", 2);
+const FINISHES = {
+  steel:     { color: 0x959ca6, metalness: 0.65, roughness: 0.4,  edge: 0x141920 },
+  stainless: { color: 0xd3d8de, metalness: 0.7,  roughness: 0.22, edge: 0x141920 },
+  aluminium: { color: 0xc8cdd3, metalness: 0.55, roughness: 0.33, edge: 0x141920 },
+  abs:       { color: 0x353a42, metalness: 0.0,  roughness: 0.55, edge: 0x9aa4b2 },
+  pom:       { color: 0xefede6, metalness: 0.0,  roughness: 0.45, edge: 0x2a3038 },
+};
+const finish = FINISHES[q.get("finish") || "steel"] || FINISHES.steel;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true,
+                                           preserveDrawingBuffer: true });
+renderer.setPixelRatio(PR);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const bg = q.get("bg") || "ffffff";
+renderer.setClearColor(bg === "none" ? 0x000000 : parseInt(bg, 16), bg === "none" ? 0 : 1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 1.0;
+
+const data = await (await fetch(q.get("model"))).json();
+
+// CAD is Z-up, three.js is Y-up: the part lives in a group turned -90° about X.
+const spin = new THREE.Group();                 // turntable axis = world Y
+const part = new THREE.Group();
+part.rotation.x = -Math.PI / 2;
+spin.add(part);
+scene.add(spin);
+
+const geom = new THREE.BufferGeometry();
+geom.setAttribute("position", new THREE.Float32BufferAttribute(data.positions, 3));
+geom.setIndex(data.index);
+geom.computeVertexNormals();                    // per-face vertex sets: creases stay sharp
+const mat = new THREE.MeshPhysicalMaterial({
+  color: finish.color, metalness: finish.metalness, roughness: finish.roughness,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+});
+const mesh = new THREE.Mesh(geom, mat);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+part.add(mesh);
+
+if (q.get("edges") !== "0") {
+  const seg = [];
+  for (const line of data.edges) {
+    for (let i = 0; i + 5 < line.length; i += 3) {
+      seg.push(line[i], line[i + 1], line[i + 2], line[i + 3], line[i + 4], line[i + 5]);
+    }
+  }
+  const lg = new LineSegmentsGeometry();
+  lg.setPositions(seg);
+  const lm = new LineMaterial({ color: finish.edge, linewidth: num("lw", 1.6) * PR,
+                                worldUnits: false, transparent: true, opacity: 0.92 });
+  lm.resolution.set(W * PR, H * PR);
+  part.add(new LineSegments2(lg, lm));
+}
+
+// optional flip (e.g. the enclosure lid shown open side up), then centre on the ground
+part.rotateX(THREE.MathUtils.degToRad(num("flip", 0)));
+part.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(mesh);
+const centre = box.getCenter(new THREE.Vector3());
+part.position.set(-centre.x, -box.min.y, -centre.z);
+spin.updateMatrixWorld(true);
+const sphere = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere());
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+                              new THREE.ShadowMaterial({ opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2;
+ground.scale.setScalar(sphere.radius * 12);
+ground.receiveShadow = true;
+scene.add(ground);
+
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(sphere.radius * 1.2, sphere.radius * 4, sphere.radius * 1.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 6;
+sun.shadow.blurSamples = 16;
+const s = sphere.radius * 2.2;
+Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.1,
+                                   far: sphere.radius * 10 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe3ea, 0.35));
+
+const fov = num("fov", 22);
+const camera = new THREE.PerspectiveCamera(fov, W / H, sphere.radius / 50, sphere.radius * 60);
+const fit = num("fit", 1.12);
+
+function setView(azDeg, elDeg) {
+  const az = THREE.MathUtils.degToRad(azDeg), el = THREE.MathUtils.degToRad(elDeg);
+  const vfov = THREE.MathUtils.degToRad(fov) / 2;
+  const hfov = Math.atan(Math.tan(vfov) * camera.aspect);
+  const d = fit * sphere.radius / Math.sin(Math.min(vfov, hfov));
+  camera.position.set(
+    sphere.center.x + d * Math.cos(el) * Math.sin(az),
+    sphere.center.y + d * Math.sin(el),
+    sphere.center.z + d * Math.cos(el) * Math.cos(az));
+  camera.lookAt(sphere.center);
+  renderer.render(scene, camera);
+}
+
+function setSpin(deg) {
+  spin.rotation.y = THREE.MathUtils.degToRad(deg);
+  renderer.render(scene, camera);
+}
+
+// Fit the projected silhouette (not the bounding sphere) to `margin` of the frame, centred.
+// With several spin angles the framing holds for the whole turntable.
+function frame(margin = 0.84, angles = [0]) {
+  camera.zoom = 1;
+  camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  const pos = geom.attributes.position, v = new THREE.Vector3();
+  const step = Math.max(1, Math.floor(pos.count / 6000));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const a of angles) {
+    spin.rotation.y = THREE.MathUtils.degToRad(a);
+    spin.updateMatrixWorld(true);
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).project(camera);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
+      y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+    }
+  }
+  spin.rotation.y = 0;
+  spin.updateMatrixWorld(true);
+  const z = margin / Math.max((x1 - x0) / 2, (y1 - y0) / 2);
+  camera.zoom = z;
+  camera.setViewOffset(W, H, ((x0 + x1) / 2) * z * W / 2, -((y0 + y1) / 2) * z * H / 2, W, H);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+
+setView(num("az", -40), num("el", 28));
+if (q.get("orbit") === "1") {
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(sphere.center);
+  controls.enableDamping = true;
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+frame(num("margin", 0.78));
+window.api = { setView, setSpin, frame, radius: sphere.radius };
+window.ready = true;
+</script>
+</body>
+</html>

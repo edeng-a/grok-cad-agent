@@ -1,6 +1,7 @@
 # Python 3.11+ (CadQuery 2.8 requires it). Tested with Python 3.13 and the versions noted.
 
-# Core
+# Core: model SDKs (Claude via anthropic, Grok via openai)
+anthropic>=2.20.0          # tested 2.20
 openai>=1.40.0             # tested 3.65
 python-dotenv>=1.0.0
 

@@ -1,11 +1,13 @@
-"""app.py — Streamlit front end for the Grok CAD agent.
+"""app.py — Streamlit front end for the CAD agent (Claude or Grok).
 
     streamlit run app.py            # http://localhost:8501
 
 Works in three ways:
-  * BYOK        — paste an xAI key in the sidebar (kept in the session, never written to disk)
-  * server key  — XAI_API_KEY in .env, the environment or .streamlit/secrets.toml; it is used
-                  on the server only and never sent to the browser
+  * BYOK        — paste an Anthropic or xAI key in the sidebar (kept in the session, never
+                  written to disk)
+  * server key  — ANTHROPIC_API_KEY / XAI_API_KEY in .env, the environment or
+                  .streamlit/secrets.toml (Claude also picks up an `ant auth login` profile);
+                  used on the server only and never sent to the browser
   * DEMO        — no key at all: replays a shipped example through the real executor,
                   so a reviewer can see the whole pipeline without spending a cent
 """
@@ -22,13 +24,17 @@ from pathlib import Path
 import streamlit as st
 
 from agent import (  # importing agent also loads .env
-    DEFAULT_BASE_URL,
+    CLAUDE_MODELS,
+    DEFAULT_EFFORT,
     DEFAULT_MAX_REPAIRS,
-    DEFAULT_MODEL,
     DEMO_PRESETS,
+    PROVIDER_KEY_ENV,
+    PROVIDER_LABELS,
     AgentConfig,
     api_error_text,
+    default_model,
     list_models,
+    resolve_provider,
     run_agent,
     run_demo,
 )
@@ -37,64 +43,91 @@ OUTPUT_ROOT = Path("outputs")
 MAX_REPAIRS_UI = 5
 
 st.set_page_config(
-    page_title="Grok CAD Agent",
+    page_title="CAD Agent",
     page_icon="🔧",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
-def server_key() -> str:
-    """XAI_API_KEY from .env / environment / Streamlit secrets. Server-side only."""
-    key = os.getenv("XAI_API_KEY", "").strip()
+def server_key(name: str) -> str:
+    """An API key from .env / environment / Streamlit secrets. Server-side only."""
+    key = os.getenv(name, "").strip()
     if key:
         return key
     if any(p.exists() for p in (Path(".streamlit/secrets.toml"),
                                 Path.home() / ".streamlit" / "secrets.toml")):
         try:
-            return str(st.secrets.get("XAI_API_KEY", "")).strip()
+            return str(st.secrets.get(name, "")).strip()
         except Exception:  # noqa: BLE001 - malformed secrets file
             return ""
     return ""
 
 
-SERVER_KEY = server_key()
+SERVER_KEYS = {provider: server_key(env) for provider, env in PROVIDER_KEY_ENV.items()}
+# `ant auth login` stores a profile the anthropic SDK finds without any key in the environment.
+CLAUDE_LOGIN = (Path.home() / ".config" / "anthropic").is_dir() or bool(
+    os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip())
+if os.getenv("CAD_PROVIDER", "").strip():
+    START_PROVIDER = resolve_provider()
+else:  # Claude unless only an xAI key is configured
+    START_PROVIDER = "xai" if SERVER_KEYS["xai"] and not (
+        SERVER_KEYS["anthropic"] or CLAUDE_LOGIN) else "anthropic"
 
 # --------------------------------------------------------------------------------------
 # sidebar — connection + run settings
 # --------------------------------------------------------------------------------------
 with st.sidebar:
-    st.title("🔧 Grok CAD Agent")
-    st.caption("Text or hand sketch → CadQuery → STL / STEP, with a self-correction loop.")
+    st.title("🔧 CAD Agent")
+    st.caption("Text or hand sketch → CadQuery → STL / STEP, with a self-correction loop. "
+               "Runs on Claude or Grok.")
 
     demo_mode = st.toggle(
         "Demo mode (no API key)",
-        value=not SERVER_KEY,
+        value=not (any(SERVER_KEYS.values()) or CLAUDE_LOGIN),
         help="Replays the shipped example scripts through the real executor. No tokens spent.",
     )
 
     typed_key = ""
-    model = DEFAULT_MODEL
+    provider = START_PROVIDER
+    model = default_model(provider)
     max_repairs = min(DEFAULT_MAX_REPAIRS, MAX_REPAIRS_UI)
     reasoning_effort = None
     if not demo_mode:
+        provider = st.radio(
+            "Model provider", ["anthropic", "xai"], horizontal=True,
+            index=["anthropic", "xai"].index(START_PROVIDER),
+            format_func=lambda p: f"{PROVIDER_LABELS[p]} ({'Anthropic' if p == 'anthropic' else 'xAI'})",
+        )
+        label = PROVIDER_LABELS[provider]
+        server = SERVER_KEYS[provider]
+        if provider == "anthropic":
+            placeholder = ("using the server key from .env" if server else
+                           "using your `ant auth login` sign-in" if CLAUDE_LOGIN else "sk-ant-…")
+            key_help = ("Claude Console → API keys, or leave empty after `ant auth login`. "
+                        "Kept in this browser session only, never on disk.")
+        else:
+            placeholder = "using the server key from .env" if server else "xai-…"
+            key_help = "console.x.ai → API keys. Kept in this browser session only, never on disk."
         typed_key = st.text_input(
-            "xAI API key",
+            f"{'Anthropic' if provider == 'anthropic' else 'xAI'} API key",
             value="",  # never prefill: a password field still ships its value to the browser
-            type="password",
-            placeholder="using the server key from .env" if SERVER_KEY else "xai-…",
-            help="console.x.ai → API keys. Kept in this browser session only, never on disk.",
+            type="password", placeholder=placeholder, help=key_help, key=f"key_{provider}",
         ).strip()
-        known = st.session_state.get("models") or []
+        known = st.session_state.get(f"models_{provider}") or []
+        family = "claude" if provider == "anthropic" else "grok"
+        options = [default_model(provider)] + (list(CLAUDE_MODELS) if provider == "anthropic"
+                                               else [])
         model = st.selectbox(
             "Model",
-            list(dict.fromkeys([DEFAULT_MODEL] + [m for m in known if m.startswith("grok")])),
-            accept_new_options=True,
+            list(dict.fromkeys(options + [m for m in known if m.startswith(family)])),
+            accept_new_options=True, key=f"model_{provider}",
             help="Type any model id. 'Check connection' lists the ids your key can use.",
         )
         if st.button("Check connection", width="stretch"):
             try:
-                st.session_state["models"] = list_models(typed_key or SERVER_KEY, DEFAULT_BASE_URL)
+                st.session_state[f"models_{provider}"] = list_models(
+                    typed_key or server or None, provider=provider)
                 st.session_state.pop("models_error", None)
             except Exception as exc:  # noqa: BLE001 - 401, network, ...
                 st.session_state["models_error"] = api_error_text(exc)
@@ -110,9 +143,16 @@ with st.sidebar:
             "Self-correction rounds", 0, MAX_REPAIRS_UI, max_repairs,
             help="How many times the agent may repair a failing script before giving up.",
         )
-        effort = st.selectbox("Reasoning effort", ["model default", "low", "medium", "high",
-                                                   "xhigh"])
-        reasoning_effort = None if effort == "model default" else effort
+        if provider == "anthropic":
+            efforts = ["low", "medium", "high", "xhigh", "max"]
+            reasoning_effort = st.selectbox(
+                "Effort", efforts, index=efforts.index(DEFAULT_EFFORT["anthropic"]),
+                help="How hard Claude thinks before each script. Higher: slower and more "
+                     "tokens, fewer repair rounds on hard parts.")
+        else:
+            effort = st.selectbox("Reasoning effort", ["model default", "low", "medium", "high",
+                                                       "xhigh"])
+            reasoning_effort = None if effort == "model default" else effort
 
     st.divider()
     st.subheader("Examples")
@@ -135,8 +175,9 @@ with st.sidebar:
 # main — input
 # --------------------------------------------------------------------------------------
 st.markdown("### Describe the part, or snap your sketch")
-st.caption("Grok writes a CadQuery script → it runs locally → a failing build sends the real "
-           "error back to Grok → STL, STEP and the script, with a geometry check.")
+_who = "The demo plan" if demo_mode else PROVIDER_LABELS[provider]
+st.caption(f"{_who} writes a CadQuery script → it runs locally → a failing build sends the real "
+           "error back → STL, STEP and the script, with a geometry check.")
 left, right = st.columns([3, 2], gap="large")
 
 with left:
@@ -154,7 +195,7 @@ with left:
         preset = st.session_state.get("demo_preset", "l_bracket")
         st.info(f"Demo mode replays `examples/{preset}.py` through the real CadQuery runner; "
                 "the text box is not sent anywhere. Pick an example in the sidebar, or switch "
-                "demo mode off to use Grok.")
+                "demo mode off to use Claude or Grok.")
 
 with right:
     sketch = st.file_uploader(
@@ -175,7 +216,10 @@ if st.session_state.get("autorun"):
 def log_line(event: dict) -> str:
     kind = event["type"]
     if kind == "assistant_text":
-        return f"**{'Demo' if event.get('demo') else 'Grok'}** · {event['text']}"
+        return f"**{'Demo' if event.get('demo') else event.get('provider') or 'Model'}** · {event['text']}"
+    if kind == "reasoning":
+        text = " ".join(event["text"].split())
+        return f"💭 _{text[:320]}{'…' if len(text) > 320 else ''}_"
     if kind == "notice":
         return f"ℹ️ {event['text']}"
     if kind == "repair":
@@ -204,12 +248,14 @@ def log_line(event: dict) -> str:
 
 
 if run_now:
-    api_key = typed_key or SERVER_KEY
+    api_key = typed_key or SERVER_KEYS[provider] or None
     if demo_mode:
         stream = run_demo(st.session_state.get("demo_preset", "l_bracket"),
                           out_dir=OUTPUT_ROOT / "demo")
-    elif not api_key:
-        st.error("Add an xAI API key in the sidebar, or switch on **Demo mode** to try the "
+    elif not api_key and not (provider == "anthropic" and CLAUDE_LOGIN):
+        who = "an Anthropic API key (or run `ant auth login`)" if provider == "anthropic" \
+            else "an xAI API key"
+        st.error(f"Add {who} in the sidebar, or switch on **Demo mode** to try the "
                  "pipeline without one.")
         st.stop()
     elif not prompt.strip() and sketch is None:
@@ -218,7 +264,8 @@ if run_now:
     else:
         cfg = AgentConfig(
             api_key=api_key,
-            model=model or DEFAULT_MODEL,
+            provider=provider,
+            model=model or default_model(provider),
             max_repairs=max_repairs,
             reasoning_effort=reasoning_effort,
             out_dir=OUTPUT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}",
@@ -331,8 +378,12 @@ def render_timeline(final: dict) -> None:
                 head += f" · `{h.get('error_type')}` · {h.get('error')}"
             st.markdown(head)
             if h.get("rationale"):
-                who = "Demo plan" if final.get("demo") else "Grok"
+                who = "Demo plan" if final.get("demo") else PROVIDER_LABELS.get(
+                    final.get("provider"), "Model")
                 st.caption(f"{who}: {h['rationale']}")
+            if h.get("reasoning"):
+                text = " ".join(h["reasoning"].split())
+                st.caption(f"💭 {text[:500]}{'…' if len(text) > 500 else ''}")
             line = h.get("failing_line") or {}
             if line.get("line"):
                 st.caption(f"failing line {line['line']}: `{line.get('code')}`")
@@ -402,7 +453,10 @@ if final:
                                file_name=f"{stl_path.stem}.py", mime="text/x-python",
                                width="stretch", on_click="ignore")
             if final.get("model"):
-                st.caption(f"model `{final['model']}` · {final.get('api_calls', 0)} API call(s)")
+                effort = f" · effort `{final['reasoning_effort']}`" if final.get(
+                    "reasoning_effort") else ""
+                st.caption(f"{PROVIDER_LABELS.get(final.get('provider'), '')} `{final['model']}`"
+                           f"{effort} · {final.get('api_calls', 0)} API call(s)")
 
         if final.get("text"):
             st.info(final["text"])
