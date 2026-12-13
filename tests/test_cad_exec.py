@@ -165,4 +165,8 @@ def test_death_reasons():
 def test_repair_hints_are_specific():
     assert "selector" in repair_hint({"error_type": "ValueError",
                                       "error": "Fillets requires that edges be selected"}).lower()
+    # seen in a live run: a NearestToPointSelector picked a cylinder's seam line
+    hint = repair_hint({"error_type": "Standard_Failure",
+                        "error": "There are no suitable edges for chamfer or fillet"})
+    assert hint.startswith("The selector matched nothing")
     assert repair_hint({"error_type": "ValueError", "error": "something new"}) is None

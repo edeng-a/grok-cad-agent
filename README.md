@@ -13,8 +13,9 @@ parameters.
 **Status:** everything that can be checked without an API key is checked: ten reference parts
 whose volumes are verified by hand (closed-form, to 10⁻⁸ mm³ of the CAD kernel), a spec grader
 tested on nine deliberately wrong parts, a drawing generator, 106 pytest tests and CI on every
-push. The agent has **not been run against a live model API yet** (Claude or Grok), so the
-live-results table below is empty on purpose.
+push. In a live run with Claude (`claude-opus-5-5`, effort `high`) it built all ten parts from
+their text descriptions, all ten matched the specification, nine on the first attempt, for
+$0.41 in total (see [Results — live runs](#results--live-runs)). Grok has not been run live.
 
 ![L-bracket turntable](assets/turntable.gif)
 
@@ -286,9 +287,8 @@ What it does not do: hole position dimensions, chamfer/fillet/thread callouts, s
 
 ## Results — live runs
 
-The tables above are the *harness* being correct. This one is the *model*, and it is empty
-because no benchmark has run against a live API yet. I would rather ship a blank column than
-an invented one. With a key, one command fills it:
+The tables above are the *harness* being correct. This one is the *model*. With a key, one
+command reproduces it:
 
 ```bash
 python bench.py --provider anthropic             # Claude, claude-opus-5-5, effort high
@@ -299,18 +299,31 @@ python tools/build_docs.py --pdf                 # refill the "live" columns of 
 
 A free model-list call checks the key before any tokens are spent.
 
-| # | part | build | spec verdict | first ok at | attempts | wall time | tokens (out) | cost |
+| # | part | built | spec | first ok at | attempts | wall time | tokens (out) | cost |
 |---|---|---|---|---|---|---|---|---|
-| 1 | L-bracket | — | — | — | — | — | — | — |
-| 2 | stepped collar | — | — | — | — | — | — | — |
-| 3 | 4-hole flange | — | — | — | — | — | — | — |
-| 4 | motor mount plate | — | — | — | — | — | — | — |
-| 5 | bearing block | — | — | — | — | — | — | — |
-| 6 | V-belt pulley (simplified) | — | — | — | — | — | — | — |
-| 7 | pipe clamp half | — | — | — | — | — | — | — |
-| 8 | gear blank | — | — | — | — | — | — | — |
-| 9 | hinge leaf | — | — | — | — | — | — | — |
-| 10 | enclosure lid | — | — | — | — | — | — | — |
+| 1 | L-bracket | ✅ | ✅ match | 1 | 1/4 | 18.7 s | 6,752 (1,342) | $0.044 |
+| 2 | Stepped shaft collar | ✅ | ✅ match | 1 | 1/4 | 16.3 s | 6,709 (1,355) | $0.036 |
+| 3 | 4-hole flange | ✅ | ✅ match | 1 | 1/4 | 19.7 s | 6,515 (1,304) | $0.034 |
+| 4 | NEMA 17 motor mount plate | ✅ | ✅ match | 1 | 1/4 | 12.9 s | 5,788 (905) | $0.024 |
+| 5 | Bearing block (608) | ✅ | ✅ match | 1 | 1/4 | 18.2 s | 7,006 (1,467) | $0.038 |
+| 6 | V-belt pulley (simplified) | ✅ | ✅ match | 1 | 1/4 | 17.6 s | 6,544 (1,229) | $0.033 |
+| 7 | Pipe clamp half | ✅ | ✅ match | 1 | 1/4 | 17.4 s | 6,956 (1,505) | $0.039 |
+| 8 | Gear blank | ✅ | ✅ match | 2 | 2/4 | 31.4 s | 13,616 (2,871) | $0.075 |
+| 9 | Hinge leaf | ✅ | ✅ match | 1 | 1/4 | 19.9 s | 7,580 (1,744) | $0.045 |
+| 10 | Enclosure lid | ✅ | ✅ match | 1 | 1/4 | 19.5 s | 7,750 (1,778) | $0.046 |
+
+Claude `claude-opus-5-5`, effort `high`, up to 3 repair rounds, run 2026-12-13: **10/10 built,
+10/10 match the specification, 9/10 on the first attempt**, median 18.4 s per part, 75,216 tokens
+and **$0.41 for all ten** (estimate from list prices). This is one run; run-to-run spread has not
+been measured yet.
+
+**The one repair.** On the gear blank, attempt 1 filleted the hub-to-web edge with
+`NearestToPointSelector((hub_d / 2, 0, web_t))`. The point sits on the hub cylinder's seam line
+as much as on the circle, the selector picked the seam, and OCC raised
+`Standard_Failure: There are no suitable edges for chamfer or fillet`. The model read the
+failing line, selected the hub-base circle with a `BoxSelector` at the web face instead, and
+attempt 2 matched the reference. The run also showed that this error got a generic kernel hint
+rather than the selector hint; `cad_exec.py` now maps it to the selector hint.
 
 `bench.py` writes the filled table, the spec verdict of every part, how many parts were solved
 by attempt 1, 2, 3 and 4, the median wall time and the total cost to
@@ -356,17 +369,17 @@ the prompt: they win over the drawing. The model is instructed to take layout an
 from the image and to fill gaps from legible numbers on it, so check the bounding box in the
 report.
 
-**Cost per part** has not been measured yet. A repair loop multiplies input tokens: each
+**Cost per part** measured $0.024–0.075 with `claude-opus-5-5` at effort `high` ($0.041 on
+average over the ten parts; the one part that needed a repair cost the most). A repair loop multiplies input tokens: each
 attempt resends the conversation (cached input is billed at a fraction of the input price), and
 thinking tokens are billed as output. The cost the agent shows is an estimate from list
 prices. `--max-repairs 1` caps the loop; `--reasoning-effort` trades cost and latency against
-first-try success, which `bench.py` can measure. A rough expectation for `claude-opus-5-5` at
-effort `high` is $0.1–0.5 per part — an estimate, not a measurement.
+first-try success, which `bench.py` can measure.
 
 ## Notes for the Grok team
 
-Design notes from building the client side of the tool-call loop. They were written before any
-live run, so there are no benchmark claims:
+Design notes from building the client side of the tool-call loop. Grok itself has not been run
+live yet, so there are no Grok benchmark claims:
 
 1. **Streaming tool arguments would change the UX.** A tool call carries a whole 60-line
    script as a single JSON string; the UI shows nothing until it is complete. Partial-JSON
@@ -395,8 +408,9 @@ CAD 에이전트입니다. 형상 커널은 로컬에 두고, 결과는 STL/STEP
 손계산 체적(Pappus 정리 등, CAD 커널과 10⁻⁸ mm³ 미만 차이)이 서로 맞고, 판정기(`verify.py`)는
 위치·축 방향과 무관한 지문으로 ‘빌드된 것’이 아니라 ‘맞는 부품’인지 채점합니다. 일부러 틀린 부품
 9건으로 판정기를 점검했고, STEP에서 3각법 도면(은선, 구멍표, 표제란)도 만듭니다. 설명서·부품
-카탈로그와 포트폴리오는 `docs/`에 있습니다(PDF, 웹). 실제 API로는 아직 실행해 보지 않았기 때문에
-라이브 결과 표는 비어 있습니다. 예시는 모두 공개 가능한 일반 기계 부품입니다. MIT 라이선스.
+카탈로그와 포트폴리오는 `docs/`에 있습니다(PDF, 웹). 실제 Claude API(Opus 5.5, effort high)로
+10종을 돌린 결과 10종 모두 빌드·사양 일치, 첫 시도 성공 9/10, 총 비용 약 $0.41였습니다(1회 실행).
+기어 블랭크는 1회차의 필렛 선택자 오류를 2회차에 스스로 고쳤습니다. 예시는 모두 공개 가능한 일반 기계 부품입니다. MIT 라이선스.
 
 ## License
 

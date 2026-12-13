@@ -227,14 +227,15 @@ def build_web(d: Dict[str, Any]) -> str:
         (f"{rs['match']}/{rs['n']}", "레퍼런스 자기 판정 일치 (도구 점검)", ""),
         (f"{d['cases_ok']}/{len(d['cases'])}",
          f"일부러 틀린 부품을 의도대로 판정 (일치 {counts['match']} · 근접 {counts['near']} · 불일치 {counts['differs']})", ""),
+    ] + ([(f"{d['live']['match']}/{d['live']['n']}",
+           f"실제 Claude가 설명만 보고 만든 부품의 사양 일치 (첫 시도 {d['live']['first_try']}/{d['live']['n']}, 총 ${d['live']['cost']:.2f})", "key")]
+         if d["live"] else []) + [
         (str(t["passed"]) if t and not t["failed"] else "-",
          "자동 테스트 통과" + (f" ({t['date']})" if t else ""), ""),
     ]
     figs_html = "".join(f'<div class="{c}"><b>{n}</b><span>{esc(s)}</span></div>' for n, s, c in figs)
 
-    status = ("실제 API 벤치마크 결과는 아래 ‘결과와 한계’에 있습니다." if d["runs"] else
-              "실제 Claude API로 10종을 생성한 결과는 아직 없습니다. API 키를 설정하면 명령 한 줄로 측정되고, "
-              "이 페이지를 다시 만들면 표가 채워집니다.")
+    status = B.live_status(d)
 
     gallery = "".join(
         f'<figure tabindex="0" aria-label="{esc(x["p"].name_ko)} 회전 영상, 누르면 재생">'
@@ -368,7 +369,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 <section id="result"><div class="w">
 <h2>결과와 한계</h2>
 <div class="cols" style="margin-top:20px">
-<div><h3>벤치마크</h3><div class="tbl">{B.run_summary_compact(d)}</div>
+<div><h3>벤치마크</h3><div class="tbl">{B.run_summary_compact(d)}</div>{B.repair_case_html(d, "small")}
 <h3 style="margin-top:26px">테스트와 재현성</h3><p>{esc(B.tests_text(d))}. GitHub Actions가 push마다 같은 테스트를 돌리고,
 이 페이지와 PDF의 그림·표·수치는 <code>python tools/build_docs.py</code>가 저장소에서 다시 만듭니다.</p>
 {my_part}</div>
@@ -379,7 +380,7 @@ aria-label="웹 앱 데모 화면 녹화"><source src="media/ui/demo-walkthrough
 <li>스케치 입력은 기능만 있고, 정량 평가는 아직 없습니다.</li>
 <li>모델이 쓴 코드는 정적 검사와 프로세스 제한 안에서 돌지만 컨테이너 격리는 아닙니다.</li></ul>
 <h3 style="margin-top:26px">다음 단계</h3><ul class="plain">
-<li>실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석</li>
+<li>{'모델·effort별 비교(Sonnet·Haiku, low·medium)와 반복 실행으로 편차 측정' if d["live"] else '실제 API 벤치마크(모델·effort별) 측정과 실패 사례 분석'}</li>
 <li>도면에 끼워맞춤 공차(예: Ø22 H7)와 기하 공차 표기</li>
 <li>L 브래킷·모터 마운트의 하중 조건 FEA로 두께 결정 근거 보강</li></ul></div>
 <div><h3>기술 스택</h3><div class="stack"><span>Python 3.13</span><span>CadQuery 2.8 / OpenCASCADE 7.9</span><span>trimesh</span>
