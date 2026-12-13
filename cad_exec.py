@@ -66,7 +66,7 @@ _BLOCKED_NAMES = frozenset({
     "open", "exec", "eval", "compile", "__import__", "input", "breakpoint", "help", "exit",
     "quit", "globals", "locals", "vars", "getattr", "setattr", "delattr", "memoryview",
     "__builtins__", "__loader__", "__spec__", "os", "sys", "subprocess", "exporters",
-    "importers", "occ_impl",
+    "importers", "occ_impl", "cqgi", "format_map",
 })
 _BLOCKED_ATTRS = frozenset({
     # modules that cadquery/numpy keep as attributes, and the calls that reach the OS
@@ -75,7 +75,8 @@ _BLOCKED_ATTRS = frozenset({
     "pickle", "marshal", "glob", "signal", "threading", "multiprocessing", "platform",
     "inspect", "gc", "runpy", "zipfile", "tarfile", "webbrowser",
     # CAD / numpy file I/O
-    "exporters", "importers", "occ_impl", "vis", "ctypeslib", "f2py", "lib", "load", "loads",
+    "exporters", "importers", "occ_impl", "vis", "cqgi", "ctypeslib", "f2py", "lib", "testing",
+    "format_map", "load", "loads",
     "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "save", "savez",
     "savez_compressed", "savetxt", "memmap", "DataSource", "dump", "dumps",
     "read_text", "read_bytes", "write_text", "write_bytes",
@@ -84,9 +85,10 @@ _BLOCKED_PREFIXES = ("__", "export", "import")  # dunders, exportStl/exportStep/
 
 
 def _bad_module_path(dotted: str) -> bool:
-    parts = dotted.split(".")
-    return parts[0] not in ALLOWED_MODULES or any(
-        p in _BLOCKED_ATTRS or p.startswith(_BLOCKED_PREFIXES) for p in parts[1:])
+    # Exact names only: a submodule such as cadquery.cqgi (which runs code with real builtins)
+    # or cadquery.occ_impl.exporters is never needed; cq.selectors etc. stay reachable as
+    # attributes of the imported module.
+    return dotted not in ALLOWED_MODULES
 
 
 def static_guard(code: str) -> Optional[Dict[str, Any]]:
@@ -126,6 +128,12 @@ def static_guard(code: str) -> Optional[Dict[str, Any]]:
                 if (alias.name in _BLOCKED_NAMES or alias.name in _BLOCKED_ATTRS
                         or alias.name.startswith(_BLOCKED_PREFIXES)):
                     return blocked(node, f"importing `{alias.name}` is not allowed in a model script")
+        elif isinstance(node, (ast.Match, ast.MatchClass, ast.MatchMapping)):
+            # class patterns read attributes by plain-string name: an unchecked getattr
+            return blocked(node, "`match` statements are not allowed in a model script; use if/elif")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and "__" in node.value:
+            # dunder names reach interpreter internals through subscripts and str.format
+            return blocked(node, "strings containing `__` are not allowed in a model script")
         elif isinstance(node, ast.Name) and node.id in _BLOCKED_NAMES:
             return blocked(node, f"`{node.id}` is not available in a model script")
         elif isinstance(node, ast.Attribute) and (
@@ -140,6 +148,7 @@ def static_guard(code: str) -> Optional[Dict[str, Any]]:
 # --------------------------------------------------------------------------------------
 _CHILD_SOURCE = r'''
 import builtins, json, linecache, sys, traceback
+from types import ModuleType
 
 code_path, stl_path, step_path, meta_path = sys.argv[1:5]
 mem_mb, fsize_mb, cpu_s = (int(v) for v in sys.argv[5:8])
@@ -169,9 +178,20 @@ def apply_limits():
 
 
 def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
-    if level or name.partition(".")[0] not in ALLOWED:
+    if level or name not in ALLOWED:
         raise ImportError(f"import of '{name}' is blocked: only cadquery, math and numpy")
-    return builtins.__import__(name, globals, locals, fromlist, level)
+    module = builtins.__import__(name, globals, locals, fromlist, level)
+    for item in fromlist or ():
+        if item == "*" and name != "math" or isinstance(getattr(module, item, None), ModuleType):
+            raise ImportError(f"importing '{item}' from '{name}' is blocked: use {name}.<name>")
+    return module
+
+
+def _make_noop():
+    # Defined in an empty namespace, so the function's globals lead nowhere.
+    ns = {}
+    exec("def noop(*args, **kwargs):\n    return None", {"__builtins__": {}}, ns)
+    return ns["noop"]
 
 
 def to_shape(result, cq):
@@ -205,7 +225,7 @@ try:
 
     safe_builtins = {k: v for k, v in vars(builtins).items() if k not in DENIED_BUILTINS}
     safe_builtins["__import__"] = guarded_import
-    noop = lambda *args, **kwargs: None  # CQ-editor habits must not cost a repair round
+    noop = _make_noop()  # CQ-editor habits (show_object, debug) must not cost a repair round
     namespace = {"__name__": "cadquery_model", "__builtins__": safe_builtins, "cq": cq,
                  "show_object": noop, "show": noop, "debug": noop, "log": noop}
     exec(compile(src, "<model>", "exec"), namespace)
@@ -391,6 +411,74 @@ def _new_process_group() -> Dict[str, Any]:
     return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
 
 
+def _windows_job(proc: subprocess.Popen, mem_mb: int) -> Optional[int]:
+    """Windows has no rlimits: put the child in a Job Object that caps its memory, forbids it
+    from starting other processes, and kills everything in it when the handle closes.
+    Returns the job handle, or None where this is not Windows or the call fails."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class BasicLimits(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64),
+                        ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD),
+                        ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t),
+                        ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t),
+                        ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class IoCounters(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_uint64) for n in (
+                "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+                "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+
+        class ExtendedLimits(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", BasicLimits), ("IoInfo", IoCounters),
+                        ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+        k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID,
+                                                wintypes.DWORD]
+        k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+        info = ExtendedLimits()
+        info.BasicLimitInformation.LimitFlags = 0x2000 | 0x0400 | 0x0008  # kill on close,
+        info.BasicLimitInformation.ActiveProcessLimit = 1  # die on unhandled exception, 1 process
+        if mem_mb > 0:
+            info.BasicLimitInformation.LimitFlags |= 0x0100  # per-process memory
+            info.ProcessMemoryLimit = mem_mb << 20
+        if not (k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
+                and k32.AssignProcessToJobObject(job, int(proc._handle))):  # type: ignore[attr-defined]
+            k32.CloseHandle(job)
+            return None
+        return int(job)
+    except Exception:  # noqa: BLE001 - fall back to the timeout alone
+        return None
+
+
+def _close_job(job: Optional[int]) -> None:
+    """Closing the last handle kills whatever is still in the job (KILL_ON_JOB_CLOSE)."""
+    if job:
+        try:
+            import ctypes
+            ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(job))
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _kill_tree(proc: subprocess.Popen) -> None:
     try:
         if os.name == "posix":
@@ -512,11 +600,14 @@ def execute_cadquery_code(
             with open(out_log, "wb") as fo, open(err_log, "wb") as fe:
                 proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
                                         cwd=str(tmpdir), env=_child_env(), **_new_process_group())
+                job = _windows_job(proc, int(_env_number("CAD_MEMORY_MB", 4096)))
                 try:
                     returncode = proc.wait(timeout=timeout_s)
                 except subprocess.TimeoutExpired:
                     timed_out = True
                     _kill_tree(proc)
+                finally:
+                    _close_job(job)
         except OSError as exc:
             return finish(error_type=type(exc).__name__, error=str(exc),
                           traceback=f"{type(exc).__name__}: {exc}")

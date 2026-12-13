@@ -1,6 +1,7 @@
 """Executor tests: reference parts, guard bypasses, geometry checks, failure reporting."""
 from pathlib import Path
 
+import os
 import pytest
 
 import cad_exec
@@ -50,6 +51,13 @@ BYPASSES = {
     "module attribute": BOX + "cq.occ_impl.exporters.os.system('id')\n",
     "relative import": "from . import x\n" + BOX,
     "eval": BOX + "eval('1')\n",
+    # found in a security review: each of these ran arbitrary code before the fix
+    "cqgi submodule": "import cadquery.cqgi\n" + BOX,
+    "cqgi from-import": "from cadquery import cqgi as Q\n" + BOX,
+    "cqgi attribute": BOX + "cq.cqgi.parse('x = 1')\n",
+    "match class pattern": BOX + "match show_object:\n    case object(x=g): pass\n",
+    "format string walk": BOX + "s = '{0.__globals__}'.format(show_object)\n",
+    "dunder subscript": BOX + "b = {}['__builtins__']\n",
 }
 
 
@@ -81,6 +89,12 @@ def test_runtime_layer_blocks_import_if_ast_guard_is_bypassed(tmp_path, monkeypa
     assert "blocked" in r["error"] and r["failing_line"]["line"] == 1
     r = execute_cadquery_code(BOX + "open('x.txt', 'w')\n", out_dir=tmp_path)
     assert r["error_type"] == "NameError"
+    for code in ("import cadquery.cqgi\n", "from cadquery import cqgi\n", "from numpy import testing\n"):
+        r = execute_cadquery_code(code + BOX, out_dir=tmp_path)
+        assert r["error_type"] == "ImportError" and "blocked" in r["error"], code
+    # the helpers handed to the script must not lead back to real builtins or sys
+    r = execute_cadquery_code(BOX + "g = show_object.__globals__\nx = g['sys']\n", out_dir=tmp_path)
+    assert r["error_type"] == "KeyError"
 
 
 def test_child_environment_has_no_secrets(monkeypatch):
@@ -170,3 +184,10 @@ def test_repair_hints_are_specific():
                         "error": "There are no suitable edges for chamfer or fillet"})
     assert hint.startswith("The selector matched nothing")
     assert repair_hint({"error_type": "ValueError", "error": "something new"}) is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Job Object limits are Windows-only")
+def test_windows_job_object_caps_memory(tmp_path, monkeypatch):
+    monkeypatch.setenv("CAD_MEMORY_MB", "1024")
+    r = execute_cadquery_code(BOX + "big = bytearray(3 << 30)\n", out_dir=tmp_path)
+    assert not r["ok"] and r["error_type"] != "Timeout"
